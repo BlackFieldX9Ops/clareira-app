@@ -1,0 +1,100 @@
+// Peças de interface compartilhadas: ícones, avatar, mídia, tempo, toast, folha de opções.
+export const $ = (s, r = document) => r.querySelector(s);
+export const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+export const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+const IC = {
+  home: '<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+  compass: '<circle cx="12" cy="12" r="9"/><path d="M15.8 8.2l-2.3 5.3-5.3 2.3 2.3-5.3z"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  chat: '<path d="M4 5h16v11H9l-5 4z"/>',
+  user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/>',
+  bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 21h4"/>',
+  heart: '<path d="M12 20s-7.5-4.6-7.5-10.3A4.2 4.2 0 0 1 12 7.4a4.2 4.2 0 0 1 7.5 2.3C19.5 15.4 12 20 12 20z"/>',
+  comment: '<path d="M4 5h16v11H9l-5 4z"/>',
+  send: '<path d="M4 12l16-8-6 16-3-7z"/>',
+  back: '<path d="M15 5l-7 7 7 7"/>',
+  close: '<path d="M6 6l12 12M18 6L6 18"/>',
+  more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M3 18l5-5 4 4 3-3 6 5"/>',
+  video: '<rect x="3" y="5" width="13" height="14" rx="3"/><path d="M16 10l5-3v10l-5-3z"/>',
+  mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+  play: '<path d="M7 5v14l12-7z"/>',
+  pause: '<path d="M8 5v14M16 5v14"/>',
+  stop: '<rect x="6" y="6" width="12" height="12" rx="2"/>',
+  users: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-3.5 3-6 6.5-6s6.5 2.5 6.5 6"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.5 0 4.5 1.8 4.5 5"/>',
+  star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
+  link: '<path d="M10 14a4 4 0 0 0 5.6 0l3-3a4 4 0 0 0-5.6-5.6l-1 1M14 10a4 4 0 0 0-5.6 0l-3 3a4 4 0 0 0 5.6 5.6l1-1"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/>',
+  settings: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  edit: '<path d="M4 20l4-1 11-11-3-3L5 16z"/>',
+  logout: '<path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9"/>',
+  trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  check: '<path d="M5 12.5l4.5 4.5L19 7"/>',
+  camera: '<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',
+  moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',
+  userplus: '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7s7 3 7 7M19 8v6M16 11h6"/>',
+  shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
+};
+export const icon = (n, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || ""}</svg>`;
+
+let _lg = 0;
+export const folha = (cls = "folha") => { const g = "lg" + (++_lg); return `<svg class="${cls}" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="${g}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6FB6FF"/><stop offset=".55" stop-color="#1E6BFF"/><stop offset="1" stop-color="#0A3BCB"/></linearGradient></defs><path d="M41 5C22 5 7 15 7 30c0 5 2 9.5 5.5 12.5C15 32 22 24 32 18.5 23 25 17.5 32 15 44c2.5.8 5 1 7.5 1C36 45 43 33 41 5z" fill="url(#${g})"/><path d="M15 44c2.5-12 8-19 17-25.5" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="1.6" stroke-linecap="round"/></svg>`; };
+export const marca = () => `<a class="marca" href="#/inicio">${folha()}<span><b>Clareira</b><small>Conecte • Compartilhe • Explore</small></span></a>`;
+
+export const iniciais = (n) => String(n || "?").trim().split(/\s+/).slice(0, 2).map((x) => x[0]).join("").toUpperCase();
+export const av = (p, s = 40, cls = "") => p?.avatar_url
+  ? `<span class="av ${cls}" style="--s:${s}px"><img src="${esc(p.avatar_url)}" alt="" loading="lazy"></span>`
+  : `<span class="av ${cls}" style="--s:${s}px">${esc(iniciais(p?.nome))}</span>`;
+
+export function tempo(iso) {
+  const m = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60000));
+  if (m < 1) return "agora";
+  if (m < 60) return `há ${m} min`;
+  if (m < 1440) return `há ${Math.floor(m / 60)} h`;
+  if (m < 10080) return `há ${Math.floor(m / 1440)} d`;
+  return new Date(iso).toLocaleDateString("pt-BR", { day: "numeric", month: "short" });
+}
+export const hora = (iso) => new Date(iso).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+export function diaRotulo(iso) {
+  const d = new Date(iso), h = new Date(); const ontem = new Date(); ontem.setDate(h.getDate() - 1);
+  if (d.toDateString() === h.toDateString()) return "Hoje";
+  if (d.toDateString() === ontem.toDateString()) return "Ontem";
+  return d.toLocaleDateString("pt-BR", { day: "numeric", month: "long" });
+}
+export const linkify = (t) => esc(t).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">$1</a>');
+
+// player de áudio próprio (bonito nos dois temas)
+export const audioHTML = (url, dur) => {
+  const barras = Array.from({ length: 28 }, (_, i) => 30 + Math.round(60 * Math.abs(Math.sin(i * 1.7 + (url?.length || 3)))));
+  return `<div class="audio" data-audio="${esc(url)}"><button class="tocar" data-a="tocarAudio" aria-label="Tocar áudio">${icon("play")}</button>
+    <div class="onda" data-a="pularAudio">${barras.map((h) => `<i style="height:${h}%"></i>`).join("")}</div><span class="t">${dur ? fmtDur(dur) : "0:00"}</span></div>`;
+};
+export const fmtDur = (s) => { s = Math.max(0, Math.round(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
+export const midiaHTML = (tipo, url, alt = "") => {
+  if (!url) return "";
+  if (tipo === "foto") return `<img src="${esc(url)}" alt="${esc(alt)}" loading="lazy">`;
+  if (tipo === "video") return `<video src="${esc(url)}" controls playsinline preload="metadata"></video>`;
+  if (tipo === "audio") return audioHTML(url);
+  return "";
+};
+
+export function toast(msg) {
+  $$(".toast").forEach((t) => t.remove());
+  const t = document.createElement("div"); t.className = "toast"; t.setAttribute("role", "status"); t.textContent = msg;
+  document.body.appendChild(t); setTimeout(() => t.remove(), 2600);
+}
+export function folhaOpcoes(titulo, itens) {
+  fecharFolha();
+  const v = document.createElement("div"); v.className = "veu"; v.id = "veu";
+  v.innerHTML = `<div class="folha-opcoes" role="dialog" aria-label="${esc(titulo)}"><div class="pega"></div>${titulo ? `<h3>${esc(titulo)}</h3>` : ""}
+    ${itens.map((o, i) => `<button class="opc" data-i="${i}"><span class="ic">${icon(o.ic)}</span><span><b>${esc(o.t)}</b>${o.d ? `<small>${esc(o.d)}</small>` : ""}</span></button>`).join("")}</div>`;
+  v.addEventListener("click", (e) => { if (e.target === v) fecharFolha(); const b = e.target.closest(".opc"); if (b) { fecharFolha(); itens[+b.dataset.i].f(); } });
+  document.body.appendChild(v);
+}
+export const fecharFolha = () => $("#veu")?.remove();
+export const vazio = (ic, t, d, extra = "") => `<div class="vazio">${icon(ic)}<b>${esc(t)}</b><p>${esc(d)}</p>${extra}</div>`;
+export const carregando = () => `<div class="carregando-tela"><div class="giro" aria-label="Carregando"></div></div>`;
+export const topo = (titulo, { voltar, acoes = "" } = {}) => `<header class="topo">${voltar ? `<a class="ibtn liso" href="${voltar}" data-voltar aria-label="Voltar">${icon("back")}</a>` : ""}<h1>${esc(titulo)}</h1>${acoes}</header>`;
