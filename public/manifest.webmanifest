@@ -1,0 +1,18 @@
+{
+  "name": "Clareira",
+  "short_name": "Clareira",
+  "description": "Rede social brasileira para encontrar sua gente, conversar e postar fotos, vídeos e áudios.",
+  "lang": "pt-BR",
+  "start_url": "./#/inicio",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0F1626",
+  "theme_color": "#1E6BFF",
+  "categories": ["social"],
+  "icons": [
+    { "src": "icones/icone-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icones/icone-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icones/icone-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
