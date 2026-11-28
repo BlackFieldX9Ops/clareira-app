@@ -1,0 +1,98 @@
+// Início (feed cronológico), cartão de post, detalhe do post com comentários, player de áudio.
+import { api } from "../api/index.js";
+import { $, $$, icon, av, esc, tempo, linkify, midiaHTML, marca, vazio, toast, folhaOpcoes, folha, fmtDur, topo } from "../ui.js";
+import { render } from "../main.js";
+
+let filtro = "tudo";
+export function postHTML(p, { detalhe = false } = {}) {
+  const eu = api.eu();
+  return `<article class="post" data-post="${p.id}">
+    <div class="post-h"><a href="#/perfil/${esc(p.autor.usuario || p.autor.id)}">${av(p.autor, 44)}</a>
+      <div class="quem"><a href="#/perfil/${esc(p.autor.usuario || p.autor.id)}"><b>${esc(p.autor.nome)}</b></a>
+        <span>${p.grupo ? `<a class="grp" href="#/grupo/${p.grupo.id}">${esc(p.grupo.nome)}</a> · ` : ""}${tempo(p.criado_em)}</span></div>
+      <button class="ibtn liso" data-a="menuPost" data-id="${p.id}" data-meu="${p.autor.id === eu?.id ? 1 : ""}" aria-label="Mais opções">${icon("more")}</button></div>
+    ${p.legenda ? `<p class="post-t">${linkify(p.legenda)}</p>` : ""}
+    ${p.midia_url ? `<div class="post-m ${p.midia_tipo === "audio" ? "audio" : ""}">${midiaHTML(p.midia_tipo, p.midia_url, p.legenda)}</div>` : ""}
+    <div class="post-a">
+      <button class="act ${p.curti ? "on" : ""}" data-a="curtir" data-id="${p.id}" aria-pressed="${p.curti}" aria-label="Curtir">${icon("heart")}<span>${p.curtidas}</span></button>
+      ${detalhe ? `<span class="act">${icon("comment")}<span>${p.comentarios}</span></span>` : `<a class="act" href="#/post/${p.id}" aria-label="Comentários">${icon("comment")}<span>${p.comentarios}</span></a>`}
+      <button class="act" data-a="compartilhar" data-id="${p.id}" aria-label="Compartilhar">${icon("send")}</button>
+      <span class="cresce"></span>
+    </div>
+    ${!detalhe && p.comentarios ? `<a class="prevcom" href="#/post/${p.id}">Ver ${p.comentarios === 1 ? "1 comentário" : `os ${p.comentarios} comentários`}</a>` : ""}
+  </article>`;
+}
+
+export async function telaInicio() {
+  const [posts, meus] = await Promise.all([api.feed(), api.meusGrupos()]);
+  const vis = posts.filter((p) => filtro === "tudo" || (filtro === "grupos" ? p.grupo : !p.grupo));
+  return { nav: "inicio", html: `<header class="topo" style="min-height:72px">${marca()}<span class="cresce"></span>
+      <a class="ibtn" href="#/buscar" aria-label="Buscar pessoas">${icon("search")}</a>
+      <a class="ibtn" href="#/notificacoes" aria-label="Notificações">${icon("bell")}<span class="badge" data-badge-notif hidden></span></a></header>
+    <div class="faixa" aria-label="Atalhos">
+      <a class="it" href="#/postar?tipo=foto"><span class="mais">${icon("plus")}</span><span class="n">Novo post</span></a>
+      ${meus.map((g) => `<a class="it" href="#/grupo/${g.id}"><span class="anel">${av({ nome: g.nome, avatar_url: g.capa_url }, 62)}</span><span class="n">${esc(g.nome)}</span></a>`).join("")}
+      <a class="it" href="#/grupos"><span class="anel" style="background:var(--linha)"><span class="av" style="--s:62px;background:var(--card);color:var(--azul)">${icon("compass")}</span></span><span class="n">Explorar</span></a>
+    </div>
+    <div class="chips">${[["tudo", "Tudo", "star"], ["grupos", "Meus grupos", "users"], ["amigos", "Quem eu sigo", "link"]].map(([k, l, ic]) => `<button class="chip ${filtro === k ? "on" : ""}" data-a="filtro" data-k="${k}">${icon(ic)}${l}</button>`).join("")}</div>
+    <div id="lista">${vis.map((p) => postHTML(p)).join("") || vazio("users", "Seu Início está vazio", "Siga pessoas ou entre em grupos para ver os posts delas aqui, do mais novo para o mais antigo.", `<a class="btn sm" href="#/buscar">Encontrar pessoas</a> <a class="btn sm suave" href="#/grupos">Ver grupos</a>`)}</div>
+    ${posts.length >= 15 ? `<div class="pad" style="padding-bottom:20px"><button class="btn suave bloco" data-a="maisFeed" data-antes="${posts[posts.length - 1].criado_em}">Carregar mais</button></div>` : vis.length ? `<div class="fim">${folha()}<b>Você está em dia.</b><br>Mais recentes primeiro, sem algoritmo escolhendo por você.</div>` : ""}`,
+    acoes: {
+      filtro: (el) => { filtro = el.dataset.k; render(); },
+      maisFeed: async (el) => {
+        el.classList.add("carregando"); const mais = await api.feed({ antes: el.dataset.antes });
+        $("#lista").insertAdjacentHTML("beforeend", mais.filter((p) => filtro === "tudo" || (filtro === "grupos" ? p.grupo : !p.grupo)).map((p) => postHTML(p)).join(""));
+        if (mais.length < 15) el.parentElement.outerHTML = `<div class="fim">${folha()}<b>Isso é tudo.</b></div>`; else { el.dataset.antes = mais[mais.length - 1].criado_em; el.classList.remove("carregando"); }
+      },
+    } };
+}
+
+export async function telaPost({ id }) {
+  const [p, coms] = await Promise.all([api.post(id), api.comentarios(id)]);
+  if (!p) return { html: `${topo("Post", { voltar: "#/inicio" })}${vazio("shield", "Post indisponível", "Ele foi apagado ou você não tem acesso.")}` };
+  const eu = api.eu();
+  return { nav: "inicio", semBarra: true, html: `${topo("Post", { voltar: "#/inicio" })}${postHTML(p, { detalhe: true })}
+    <div class="sec"><h2>Comentários (${coms.length})</h2></div>
+    <div id="coms">${coms.map((c) => `<div class="linha" style="align-items:flex-start;min-height:0">${av(c.autor, 34)}<div class="meio"><div style="background:var(--card);border-radius:16px;padding:8px 12px;box-shadow:var(--sombra)"><b style="font-size:13.5px">${esc(c.autor.nome)}</b><div style="white-space:pre-wrap;word-break:break-word">${linkify(c.texto)}</div></div>
+      <small style="margin-top:4px">${tempo(c.criado_em)}${c.autor.id === eu?.id ? ` · <a data-a="apagarComentario" data-id="${c.id}" href="#">apagar</a>` : ""}</small></div></div>`).join("") || `<p class="dica pad" style="padding-bottom:12px">Seja a primeira pessoa a comentar.</p>`}</div>
+    <form class="compor" data-a="comentar">${av(eu, 38)}<textarea id="cmt" name="texto" rows="1" maxlength="1000" placeholder="Escreva um comentário…" aria-label="Comentário"></textarea>
+      <button class="ibtn enviar" type="submit" aria-label="Enviar comentário">${icon("send")}</button></form>`,
+    acoes: {
+      comentar: async (f) => { const t = f.texto.value.trim(); if (!t) return; f.querySelector("button").disabled = true; await api.comentar(id, t); render(); },
+      apagarComentario: async (el) => { await api.apagarComentario(el.dataset.id); render(); },
+    } };
+}
+
+// ---------- ações dos posts (valem em qualquer tela que mostra posts) ----------
+export const acoes = {
+  curtir: async (el) => {
+    const on = !el.classList.contains("on"), n = el.querySelector("span");
+    el.classList.toggle("on", on); el.setAttribute("aria-pressed", on); n.textContent = +n.textContent + (on ? 1 : -1);
+    try { await api.curtir(el.dataset.id, on); } catch (e) { el.classList.toggle("on", !on); n.textContent = +n.textContent + (on ? -1 : 1); throw e; }
+  },
+  compartilhar: async (el) => {
+    const url = `${location.origin}${location.pathname}#/post/${el.dataset.id}`;
+    if (navigator.share) { try { await navigator.share({ title: "Clareira", url }); return; } catch { return; } }
+    try { await navigator.clipboard.writeText(url); toast("Link copiado"); } catch { toast(url); }
+  },
+  menuPost: (el) => {
+    const id = el.dataset.id, itens = [{ ic: "link", t: "Copiar link", f: () => acoes.compartilhar(el) }];
+    if (el.dataset.meu) itens.push({ ic: "trash", t: "Apagar post", d: "Não dá para desfazer", f: async () => { if (!confirm("Apagar este post?")) return; await api.apagarPost(id); toast("Post apagado"); $(`[data-post="${id}"]`)?.remove(); if (location.hash.startsWith("#/post/")) history.back(); } });
+    else itens.push({ ic: "shield", t: "Denunciar", d: "Nossa equipe vai analisar", f: () => toast("Obrigado. A denúncia completa chega na próxima versão.") });
+    folhaOpcoes("Post", itens);
+  },
+  tocarAudio: (el) => {
+    const box = el.closest(".audio"); let a = box._a;
+    if (!a) {
+      a = box._a = new Audio(box.dataset.audio); a.preload = "metadata";
+      const barras = $$(".onda i", box), t = $(".t", box);
+      a.addEventListener("loadedmetadata", () => { if (isFinite(a.duration)) t.textContent = fmtDur(a.duration); });
+      a.addEventListener("timeupdate", () => { const f = a.duration && isFinite(a.duration) ? a.currentTime / a.duration : 0; barras.forEach((b, i) => b.classList.toggle("ok", i / barras.length < f)); t.textContent = fmtDur(a.currentTime); });
+      a.addEventListener("ended", () => { el.innerHTML = icon("play"); barras.forEach((b) => b.classList.remove("ok")); });
+      a.addEventListener("pause", () => (el.innerHTML = icon("play"))); a.addEventListener("play", () => (el.innerHTML = icon("pause")));
+    }
+    $$(".audio").forEach((o) => { if (o !== box && o._a && !o._a.paused) o._a.pause(); });
+    if (a.paused) a.play().catch(() => toast("Não foi possível tocar este áudio")); else a.pause();
+  },
+  pularAudio: (el, e) => { const box = el.closest(".audio"), a = box._a; if (!a || !a.duration || !isFinite(a.duration)) return; const r = el.getBoundingClientRect(); a.currentTime = ((e.clientX - r.left) / r.width) * a.duration; },
+};
