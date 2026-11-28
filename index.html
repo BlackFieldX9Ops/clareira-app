@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#F4F7FD">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Clareira: a rede social brasileira para encontrar sua gente, conversar e postar fotos, vídeos e áudios.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Clareira">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" href="./icones/icone.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="./icones/apple-touch-icon.png">
+  <title>Clareira</title>
+  <script>(function(){try{var t=localStorage.getItem("clareira-tema");if(t&&t!=="sistema")document.documentElement.setAttribute("data-tema",t)}catch(e){}})()</script>
+</head>
+<body>
+  <div class="app">
+    <main id="tela" aria-live="polite"></main>
+    <nav class="barra oculta" id="barra" aria-label="Navegação principal"></nav>
+  </div>
+  <noscript>A Clareira precisa de JavaScript ligado para funcionar.</noscript>
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.env
+.env.local
+.env.*.local
+*.log
+.DS_Store
+ferramentas/bin/
+.teste/
+# binários: guardados em texto na pasta binarios/ (recriados por ferramentas/binarios.mjs)
+public/demo/*.webp
+public/icones/*.png
+src/assets/*.woff2
+ferramentas/*.jpg
+ferramentas/*.mp4
+ferramentas/*.wav

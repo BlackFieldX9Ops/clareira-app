@@ -1,0 +1,24 @@
+{
+  "name": "clareira-app",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Clareira — rede social brasileira para encontrar, conversar e postar fotos, vídeos e áudios.",
+  "scripts": {
+    "predev": "node ferramentas/binarios.mjs restaurar",
+    "dev": "vite",
+    "prebuild": "node ferramentas/binarios.mjs restaurar",
+    "build": "vite build",
+    "preview": "vite preview --port 4173",
+    "banco:setup": "node ferramentas/gerar-setup-sql.mjs",
+    "teste:rls": "sh supabase/teste/rodar.sh",
+    "teste:app": "node ferramentas/testar-app.mjs",
+    "teste:e2e": "node ferramentas/supabase-falso.mjs"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.119.2"
+  },
+  "devDependencies": {
+    "vite": "^7.0.0"
+  }
+}
