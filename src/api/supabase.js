@@ -121,14 +121,28 @@ export function criarApiSupabase(url, chave) {
         sb.from("curtidas").select("post_id").eq("post_id", id).eq("usuario_id", uid()).maybeSingle()]);
       return postDe({ ...r, autor_nome: r.perfis?.nome, autor_usuario: r.perfis?.usuario, autor_avatar: r.perfis?.avatar_url, grupo_nome: r.grupos?.nome, curtidas: c1.count || 0, comentarios: c2.count || 0, curti: !!eu.data });
     },
-    async criarPost({ legenda, blob, tipo, grupoId }) {
+    async criarPost({ legenda, blob, tipo, grupoId, lampejo = false, duracao = null }) {
+      if (lampejo && (tipo !== "video" || !blob)) throw new Error("O Lampejo precisa de um vídeo.");
       const midia_path = blob ? await subir("posts", uid(), blob) : null;
-      return ok(await sb.from("posts").insert({ autor: uid(), legenda: legenda || "", grupo_id: grupoId || null, midia_tipo: blob ? tipo : null, midia_path }).select("id").single()).id;
+      const linha = { autor: uid(), legenda: legenda || "", grupo_id: grupoId || null, midia_tipo: blob ? tipo : null, midia_path };
+      if (lampejo) Object.assign(linha, { lampejo: true, duracao: duracao ? Math.min(60, Math.round(duracao * 10) / 10) : null });
+      return ok(await sb.from("posts").insert(linha).select("id").single()).id;
     },
     async apagarPost(id) {
       const r = ok(await sb.from("posts").select("midia_path, autor").eq("id", id).maybeSingle());
       if (!ok(await sb.from("posts").delete().eq("id", id).select("id")).length) throw new Error("Você não pode apagar este post.");
       if (r?.midia_path && r.autor === uid()) await sb.storage.from("posts").remove([r.midia_path]);
+    },
+    // ---------- Lampejos (vídeos curtos) ----------
+    async lampejos({ antes = null, autor = null } = {}) {
+      return ok(await sb.rpc("lampejos", { p_antes: antes, p_limite: 10, p_autor: autor })).map((r) => ({ id: r.id, autor: { id: r.autor, nome: r.autor_nome, usuario: r.autor_usuario, avatar_url: r.autor_avatar },
+        legenda: r.legenda, midia_tipo: "video", midia_url: pub("posts", r.midia_path), duracao: r.duracao ? Number(r.duracao) : null, criado_em: r.criado_em,
+        curtidas: Number(r.curtidas), comentarios: Number(r.comentarios), vistas: r.vistas || 0, curti: r.curti, salvei: r.salvei, sigo: r.sigo, oculto: !!r.oculto, lampejo: true }));
+    },
+    async verLampejo(id) { await sb.from("post_vistas").upsert({ post_id: id, usuario_id: uid() }, { onConflict: "post_id,usuario_id", ignoreDuplicates: true }); },
+    async salvarPost(id, on) {
+      if (on) { const { error } = await sb.from("salvos").insert({ post_id: id, usuario_id: uid() }); if (error && error.code !== "23505") throw new Error(traduzErro(error)); }
+      else ok(await sb.from("salvos").delete().eq("post_id", id).eq("usuario_id", uid()));
     },
     async curtir(id, on) {
       if (on) { const { error } = await sb.from("curtidas").insert({ post_id: id, usuario_id: uid() }); if (error && error.code !== "23505") throw new Error(traduzErro(error)); }

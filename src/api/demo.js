@@ -59,6 +59,12 @@ function semearClaroes(s) {
   s.claroes.push(C("d0000000-0000-4000-8000-000000000003", "cena5.webp", "Forno aceso desde cedo 🔥", 95), C("d0000000-0000-4000-8000-000000000003", "cena4.webp", "Resultado da fornada", 40),
     C("d0000000-0000-4000-8000-000000000002", "cena8.webp", "Pão de fermentação natural saindo agora", 25));
 }
+function semearLampejos(s) {
+  const L = (autor, vid, legenda, min) => ({ id: uuid(), autor, grupo_id: null, legenda, midia_tipo: "video", midia_path: "demo:" + vid, lampejo: true, duracao: 6, vistas: 20 + Math.floor(min / 3), criado_em: atras(min), oculto: false });
+  s.posts.push(L("d0000000-0000-4000-8000-000000000003", "lampejo5.mp4", "Abrindo o forno do ateliê 🔥 #ceramica", 70),
+    L("d0000000-0000-4000-8000-000000000004", "lampejo9.mp4", "Amanhecer no lago, sem filtro 🌅", 260),
+    L("d0000000-0000-4000-8000-000000000002", "lampejo7.mp4", "Fim de tarde no telhado", 520));
+}
 const SEMENTES = ["d0000000-0000-4000-8000-000000000003", "d0000000-0000-4000-8000-000000000002", "d0000000-0000-4000-8000-000000000005", "d0000000-0000-4000-8000-000000000004"];
 const RESPOSTAS = ["Que legal! 😄", "Combinado!", "Hahaha, adorei", "Vamos sim!", "Me conta mais 👀", "Boa ideia!"];
 
@@ -67,7 +73,8 @@ export function criarApiDemo() {
   const carregar = () => {
     try { ultimo = localStorage.getItem(CHAVE); S = JSON.parse(ultimo); } catch { S = null; }
     if (!S) { S = semente(); salvar(false); }
-    for (const k of ["bloqueios", "silenciados", "denuncias", "claroes", "clarao_vistas"]) S[k] ||= [];
+    for (const k of ["bloqueios", "silenciados", "denuncias", "claroes", "clarao_vistas", "post_vistas", "salvos"]) S[k] ||= [];
+    if (!S.lampejosSemeados) { semearLampejos(S); S.lampejosSemeados = true; localStorage.setItem(CHAVE, (ultimo = JSON.stringify(S))); }
     // Clarões fictícios: se os da demonstração venceram, nascem outros (para sempre ter algo no topo do Início)
     const vivos = S.claroes.some((c) => SEMENTES.includes(c.autor) && c.expira_em > new Date().toISOString());
     if (!vivos) { semearClaroes(S); localStorage.setItem(CHAVE, (ultimo = JSON.stringify(S))); }
@@ -107,7 +114,8 @@ export function criarApiDemo() {
   async function postDe(p) {
     const eu = uid(), g = p.grupo_id ? S.grupos.find((x) => x.id === p.grupo_id) : null;
     return { id: p.id, autor: perfil(p.autor), grupo: g ? { id: g.id, nome: g.nome } : null, legenda: p.legenda, midia_tipo: p.midia_tipo, midia_url: await urlDe(p.midia_path), criado_em: p.criado_em,
-      curtidas: S.curtidas.filter((c) => c.post_id === p.id).length, comentarios: S.comentarios.filter((c) => c.post_id === p.id).length, curti: S.curtidas.some((c) => c.post_id === p.id && c.usuario_id === eu), oculto: !!p.oculto };
+      curtidas: S.curtidas.filter((c) => c.post_id === p.id).length, comentarios: S.comentarios.filter((c) => c.post_id === p.id).length, curti: S.curtidas.some((c) => c.post_id === p.id && c.usuario_id === eu), oculto: !!p.oculto,
+      lampejo: !!p.lampejo, duracao: p.duracao || null, vistas: p.vistas || 0, salvei: S.salvos.some((x) => x.post_id === p.id && x.usuario_id === eu), sigo: S.seguidores.some((x) => x.seguidor === eu && x.seguido === p.autor) };
   }
   async function msgDe(m) { return { ...m, autor: perfil(m.autor), midia_url: await urlDe(m.midia_path) }; }
   function abrirDiretaSync(a, b) {
@@ -188,11 +196,11 @@ export function criarApiDemo() {
       return Promise.all(l.map(postDe));
     },
     async post(id) { exigir(); const p = S.posts.find((x) => x.id === id); return verPost(p) ? postDe(p) : null; },
-    async criarPost({ legenda, blob, tipo, grupoId }) {
-      const eu = exigir(); naoSuspenso(); if (grupoId && !membroGrupo(grupoId)) throw new Error("Entre no grupo para postar nele.");
+    async criarPost({ legenda, blob, tipo, grupoId, lampejo = false, duracao = null }) {
+      const eu = exigir(); if (lampejo && (tipo !== "video" || !blob)) throw new Error("O Lampejo precisa de um vídeo."); if (lampejo && duracao > 61) throw new Error("O Lampejo pode ter até 60 segundos."); naoSuspenso(); if (grupoId && !membroGrupo(grupoId)) throw new Error("Entre no grupo para postar nele.");
       if (!blob && !legenda?.trim()) throw new Error("Escreva algo ou escolha uma foto, vídeo ou áudio.");
       const midia_path = blob ? await guardar(eu, blob) : null; await espera(200);
-      const p = { id: uuid(), autor: eu, grupo_id: grupoId || null, legenda: legenda || "", midia_tipo: blob ? tipo : null, midia_path, criado_em: agora() }; S.posts.push(p); salvar(); return p.id;
+      const p = { id: uuid(), autor: eu, grupo_id: grupoId || null, legenda: legenda || "", midia_tipo: blob ? tipo : null, midia_path, lampejo: !!lampejo, duracao: lampejo ? duracao : null, vistas: 0, criado_em: agora() }; S.posts.push(p); salvar(); return p.id;
     },
     async apagarPost(id) { exigir(); const p = S.posts.find((x) => x.id === id); if (!p || !(p.autor === uid() || ehMod() || (p.grupo_id && adminGrupo(p.grupo_id)))) throw new Error("Você não pode apagar este post."); S.posts = S.posts.filter((x) => x.id !== id); salvar(); },
     async curtir(id, on) {
@@ -257,6 +265,16 @@ export function criarApiDemo() {
       ouvintes.add(f); return () => ouvintes.delete(f);
     },
     assinarGeral(cb) { const f = () => cb("mudou"); ouvintes.add(f); return () => ouvintes.delete(f); },
+
+    // ---------- Lampejos (vídeos curtos) ----------
+    async lampejos({ antes = null, autor = null } = {}) {
+      const eu = exigir();
+      const l = S.posts.filter((p) => p.lampejo && (!antes || p.criado_em < antes) && verPost(p) && !suspenso(p.autor) && (p.autor === eu || !p.oculto) && (!autor || p.autor === autor) && (autor || p.autor === eu || !silenciei(p.autor)))
+        .sort((a, b) => (a.criado_em < b.criado_em ? 1 : -1)).slice(0, 10);
+      return Promise.all(l.map(postDe));
+    },
+    async verLampejo(id) { const eu = exigir(); const p = S.posts.find((x) => x.id === id); if (!verPost(p) || S.post_vistas.some((v) => v.post_id === id && v.usuario_id === eu)) return; S.post_vistas.push({ post_id: id, usuario_id: eu, visto_em: agora() }); if (p.autor !== eu) p.vistas = (p.vistas || 0) + 1; salvar(false); },
+    async salvarPost(id, on) { const eu = exigir(); if (on && !verPost(S.posts.find((x) => x.id === id))) throw new Error("Você não tem permissão para fazer isso."); S.salvos = S.salvos.filter((x) => !(x.post_id === id && x.usuario_id === eu)); if (on) S.salvos.push({ post_id: id, usuario_id: eu, criado_em: agora() }); salvar(false); },
 
     // ---------- segurança ----------
     async denunciar({ tipo, id, motivo, detalhe = "" }) {
