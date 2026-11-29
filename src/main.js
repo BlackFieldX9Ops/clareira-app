@@ -13,6 +13,8 @@ import * as seguranca from "./telas/seguranca.js";
 import { App } from "@capacitor/app";
 import * as claroes from "./telas/claroes.js";
 import * as lampejos from "./telas/lampejos.js";
+import * as encontros from "./telas/encontros.js";
+import * as ajustes from "./telas/ajustes.js";
 
 // ---------- tema: segue o sistema; Ajustes pode fixar ----------
 export function aplicarTema() {
@@ -32,7 +34,9 @@ export const ehRaiz = () => RAIZES.has((location.hash || "#/inicio").split("?")[
 export function telaMae(hash = location.hash) {
   const [c] = hash.replace(/^#\/?/, "").split("?"); const s = c.split("/");
   const mapa = { chat: "#/mensagens", "nova-conversa": "#/mensagens", ajustes: "#/perfil", "nova-senha": "#/ajustes", bloqueados: "#/ajustes", moderacao: "#/ajustes",
-    "editar-perfil": "#/perfil", "criar-grupo": "#/grupos", entrar: "#/boas-vindas", cadastrar: "#/boas-vindas", recuperar: "#/entrar", gravar: "#/lampejos", "lampejo-novo": "#/gravar" };
+    "editar-perfil": "#/perfil", "criar-grupo": "#/grupos", entrar: "#/boas-vindas", cadastrar: "#/boas-vindas", recuperar: "#/entrar", gravar: "#/lampejos", "lampejo-novo": "#/gravar",
+    painel: "#/perfil", pedidos: "#/perfil", destaque: "#/perfil", encontros: "#/grupos", encontro: "#/encontros", "novo-encontro": "#/encontros",
+    privacidade: "#/ajustes", "ajustes-notificacoes": "#/ajustes", sobre: "#/ajustes", termos: "#/sobre", "politica-privacidade": "#/sobre", "excluir-conta": "#/ajustes", revisoes: "#/moderacao", suspensa: "#/inicio" };
   if (s[0] === "grupo") return s.length > 2 ? `#/grupo/${s[1]}` : "#/grupos";
   if (s[0] === "perfil" && s.length > 2) return `#/perfil/${s[1]}`;
   if (s[0] === "nova-senha" && !logado) return "#/boas-vindas";
@@ -55,6 +59,10 @@ const ROTAS = [
   ["grupos", grupos.telaGrupos], ["criar-grupo", grupos.telaCriarGrupo], ["grupo/:id", grupos.telaGrupo], ["grupo/:id/membros", grupos.telaMembros], ["grupo/:id/editar", grupos.telaEditarGrupo],
   ["mensagens", mensagens.telaMensagens], ["nova-conversa", mensagens.telaNovaConversa], ["chat/:id", mensagens.telaChat],
   ["denunciar/:tipo/:id", seguranca.telaDenunciar], ["bloqueados", seguranca.telaBloqueados], ["moderacao", seguranca.telaModeracao], ["clarao/:autor", claroes.telaClarao],
+  ["painel", perfil.telaPainel], ["pedidos", perfil.telaPedidos], ["destaque/:id", perfil.telaDestaque],
+  ["encontros", encontros.telaEncontros], ["encontro/:id", encontros.telaEncontro], ["novo-encontro", encontros.telaNovoEncontro],
+  ["privacidade", ajustes.telaPrivacidade], ["ajustes-notificacoes", ajustes.telaNotificacoesAjustes], ["sobre", ajustes.telaSobre], ["termos", ajustes.telaTermos], ["politica-privacidade", ajustes.telaPolitica],
+  ["excluir-conta", ajustes.telaExcluir], ["revisoes", ajustes.telaRevisoes], ["suspensa", ajustes.telaSuspensa],
   ["lampejos", lampejos.telaLampejos], ["gravar", lampejos.telaGravar], ["lampejo-novo", lampejos.telaLampejoNovo],
 ];
 function achar(hash) {
@@ -119,11 +127,14 @@ const A = {
     { ic: "video", t: "Vídeo", d: "Até 50 MB", f: () => (location.hash = "#/postar?tipo=video") },
     { ic: "mic", t: "Áudio", d: "Grave agora ou envie um arquivo", f: () => (location.hash = "#/postar?tipo=audio") },
     { ic: "edit", t: "Só texto", d: "Um recado para quem te segue", f: () => (location.hash = "#/postar?tipo=texto") },
+    { ic: "calendario", t: "Encontro", d: "Marque um evento: data, lugar e quem vai", f: () => (location.hash = "#/novo-encontro") },
     { ic: "users", t: "Grupo", d: "Crie um grupo para a sua turma", f: () => (location.hash = "#/criar-grupo") },
   ]),
   ...inicio.acoes,
 };
 document.addEventListener("click", (e) => {
+  const bt = e.target.closest("a[data-trocar]");
+  if (bt) { e.preventDefault(); trocar(bt.getAttribute("href")); return; }
   const bv = e.target.closest("[data-voltar]");
   if (bv) { e.preventDefault(); voltar(bv.getAttribute("href")); return; }
   const el = e.target.closest("[data-a]"); if (!el || el.tagName === "FORM") return;
@@ -145,6 +156,7 @@ let pararGeral = null;
 export async function aoEntrar() {
   logado = true;
   pararGeral?.(); pararGeral = api.assinarGeral(() => atualizarBadges());
+  api.lembrarEncontros?.().then((n) => n && atualizarBadges()).catch(() => {});
 }
 export function aoSair() { logado = false; pararGeral?.(); pararGeral = null; }
 
@@ -173,13 +185,27 @@ async function iniciar() {
     history.pushState({ i: ++posI }, "", alvo);
   }
   ligarVoltarAndroid();
-  render();
+  await render();
+  tirarSplash();
+}
+// tela de abertura (folha animada): fica pelo menos ~1,2 s para a animação aparecer e sai suave
+const _t0 = performance.now();
+function tirarSplash() {
+  const sp = document.getElementById("splash"); if (!sp) return;
+  setTimeout(() => { sp.classList.add("sai"); setTimeout(() => sp.remove(), 500); }, Math.max(0, 1200 - (performance.now() - _t0)));
+  if (globalThis.Capacitor?.isNativePlatform?.()) import("@capacitor/splash-screen").then(({ SplashScreen }) => SplashScreen.hide()).catch(() => {});
 }
 iniciar();
 
 // botão/gesto "voltar" do Android no app instalado (Capacitor): volta uma tela; só sai do app no Início
 function ligarVoltarAndroid() {
   if (!globalThis.Capacitor?.isNativePlatform?.()) return;
+  // volta do login com Google: br.clareira.app://entrar#access_token=...
+  App.addListener("appUrlOpen", async ({ url }) => {
+    if (!url?.startsWith("br.clareira.app://entrar")) return;
+    try { const { Browser } = await import("@capacitor/browser"); Browser.close().catch(() => {}); } catch { /* sem plugin */ }
+    try { if (await api.concluirLoginNativo(url)) { await aoEntrar(); trocar("#/inicio"); } } catch (e) { toast(e.message); }
+  });
   App.addListener("backButton", () => {
     if (document.querySelector("#veu")) { fecharFolha(); return; }
     if (ehRaiz()) { App.exitApp(); return; }
