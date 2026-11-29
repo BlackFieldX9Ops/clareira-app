@@ -1,6 +1,6 @@
 # Clareira: o que já foi feito e o que falta
 
-*Atualizado em 29/11/2026, 05:40 (horário de Brasília). Este arquivo é atualizado a cada etapa.*
+*Atualizado em 29/11/2026, 11:34 (horário de Brasília). Este arquivo é atualizado a cada etapa.*
 
 App no ar: https://blackfieldx9ops.github.io/clareira-app/ · Repositório: https://github.com/BlackFieldX9Ops/clareira-app
 
@@ -52,11 +52,7 @@ App no ar: https://blackfieldx9ops.github.io/clareira-app/ · Repositório: http
   - e-mail de alerta para a moderação.
 - **APK 0.4.**
 
----
-
-## 🔧 Em andamento (v0.5): pronto no computador, falta publicar
-
-**Estrutura**:
+### v0.5 (no ar desde 29/11, 11:34; APK 0.5)
 - **Comunidades por cidade**:
   - cidade escolhida no cadastro e em Editar perfil, a partir da lista do IBGE com os 5.571 municípios;
   - aba **Minha cidade** no Início com **Minha cidade · Região · Brasil**, lembrada por pessoa (a Região é a "região imediata" do IBGE);
@@ -66,8 +62,8 @@ App no ar: https://blackfieldx9ops.github.io/clareira-app/ · Repositório: http
 - **Áudio que vira texto** ("Ver texto") nos posts de áudio e nas mensagens de voz.
 - **Selo de verificado**: só a moderação dá ou tira (menu ⋯ do perfil). Aparece nos posts, comentários, perfil, listas de pessoas, conversa, Encontros e Lampejos.
 - **Banco**:
-  - migração 6 (cidades, enquetes, texto do áudio, selo): **já rodada no banco ao vivo** (conferido só lendo: 5.571 cidades);
-  - migração 7 (nome da música dos Clarões em coluna própria): **no GitHub, falta rodar** (veja abaixo).
+  - migração 6 (cidades, enquetes, texto do áudio, selo): **rodada** (5.571 cidades);
+  - migração 7 (nome da música dos Clarões em coluna própria): **rodada** (conferido só lendo).
 - **Testes** (29/11, todos passando):
   - segurança do banco (todas as migrações, incluindo a 6 e a 7);
   - demonstração: app geral 124, v0.4 35, visual 25, v0.5 39, áudio 10;
@@ -79,18 +75,20 @@ App no ar: https://blackfieldx9ops.github.io/clareira-app/ · Repositório: http
   - **No APK não funciona**: o WebView do Android não tem reconhecimento de voz.
   - Áudio enviado como arquivo não vira texto no navegador.
   - Opção de servidor: a Edge Function `transcrever` (pronta, **desligada**). Para ligar, precisa de um serviço compatível com Whisper (por exemplo, um servidor seu com faster-whisper, que é grátis) e publicar o app com `VITE_TRANSCRICAO=1`.
-
-**Visual** (já juntado com a estrutura):
 - Música do celular (trecho de 15 s) e figurinhas arrastáveis nos Clarões.
 - Ajustes agrupados, com busca e sem animação ao tocar.
 - Abertura de 2 segundos.
+- **APK 0.5.0** (versionCode 5).
 
-**Falta**: rodar a migração 7, publicar o app (um só deploy) e gerar o APK 0.5.
+---
+
+## 🔧 Em andamento
+- Nada agora. Próximos passos na fila abaixo.
 
 ---
 
 ## ⏳ Esperando o Carlos (passo a passo em `docs/GUIA-CONFIGURAR-PELO-CELULAR.md`)
-1. **Agora**: rodar a **migração 7** no SQL Editor. É pequena (3 KB): cole o arquivo `supabase/v05-em-partes/parte-6-musica-claroes.sql` (ou `supabase/migrations/20261129000007_musica_claroes.sql`, que é igual). A migração 6 já está rodada.
+1. Banco: **nada pendente** (migrações 6 e 7 rodadas).
    - Se um dia precisar montar o banco do zero pelo celular e o `setup-completo.sql` (327 KB) não couber, use as partes de `supabase/v05-em-partes/` (veja o `LEIA-ME.md` de lá).
 2. **Entrar com Google**: Google Cloud + Supabase.
 3. **Push**:
@@ -109,7 +107,7 @@ App no ar: https://blackfieldx9ops.github.io/clareira-app/ · Repositório: http
 - Chamadas de áudio e vídeo.
 - Lives.
 - "Online agora".
-- Transcrição de áudio pelo servidor (opcional, se ligar um serviço compatível com Whisper).
+- Ligar a transcrição de áudio pelo servidor (opcional): a Edge Function `transcrever` está pronta; falta um serviço compatível com Whisper e publicar com `VITE_TRANSCRICAO=1`.
 - **Fora por enquanto**: Vitrine e modo economia de dados.
 
 ---
