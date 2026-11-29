@@ -18,6 +18,23 @@ Este é o **app de verdade** (fase 3). O protótipo visual continua em https://b
 - Tema **claro / escuro / sistema**, barra *Início · Grupos · + · Mensagens · Perfil*
 - Funciona como **app no celular** (PWA: "Adicionar à tela inicial")
 
+### Novo na versão 0.4
+- **Perfil novo (estilo Instagram)**: @usuário no topo com ☰, foto com **nota de 24 h** em balão ("Pergunte algo aos amigos...") e **+** para Clarão, posts · seguidores · seguindo, bio, **links** (WhatsApp, site), **Seu painel** (visitas ao perfil em 30 dias), **Editar perfil · Compartilhar perfil · 👤+** (sugestões), **Encontrar pessoas** (com o motivo, Seguir e ×), **Destaques** (Clarões guardados) e abas **grade · Lampejos · repostados · marcados · salvos**.
+- **Editar perfil completo**: trocar foto, nome, @usuário, bio com contador, localização, site, WhatsApp, data de nascimento ("15 de maio de 1995"), gênero e **conta privada**.
+- **Conta privada de verdade**: quem não segue vê só o perfil básico; "Seguir" vira **pedido** (Solicitado), você **aceita ou recusa** em Pedidos para seguir. Garantido pelo banco (RLS), não só pela tela.
+- **Encontros** (agenda): criar (capa, dia, hora, local ou link, cidade, grupo), **Vou / Talvez**, quem vai, conversa do encontro, lembrete 1 dia antes, adicionar à agenda (.ics), compartilhar. Entradas: **Grupos**, página do grupo e **+ → Encontro**.
+- **Até 10 fotos por post** (carrossel com contador e pontinhos), **marcar pessoas**, **repostar** e **salvar** (aba Salvos no seu perfil).
+- **Áudio nas conversas estilo WhatsApp**: segure o 🎤 para gravar, deslize ← para cancelar, deslize ↑ para travar, ouça antes de mandar, ondas do áudio e velocidade **1× / 1,5× / 2×**.
+- **Ajustes novos**: notificações por tipo, **push**, quem pode mandar mensagem / comentar, idioma, sobre, termos, política de privacidade e **excluir conta**.
+- **Conta suspensa**: aviso + **pedido de revisão**; a moderação vê em **Pedidos de revisão**. Alerta por **e-mail** para a moderação (Edge Function `alerta-moderacao`, Resend).
+- **Push** (Web Push no site/PWA + FCM no app Android) com a Edge Function `enviar-push`.
+- **Entrar com Google** (aparece sozinho quando o Google está ligado no Supabase; no APK volta pelo link `br.clareira.app://entrar`).
+- **Tela de abertura** azul com a folha animada (site e APK). Grupos com **Explorar** acima de **Meus grupos**; Início sem a caixa "No que você está pensando?".
+
+**Atenção:** esta versão tem a migração `20261129000005_perfil_encontros.sql`. Rode de novo o **`supabase/setup-completo.sql`** no SQL Editor (seguro repetir; só acrescenta).
+
+📱 **Google, push, alerta por e-mail, moderação e domínio próprio:** veja o passo a passo pelo celular em [`docs/GUIA-CONFIGURAR-PELO-CELULAR.md`](docs/GUIA-CONFIGURAR-PELO-CELULAR.md).
+
 ### Novo na versão 0.3: Lampejos, câmera, voltar e telas compactas
 - **Lampejos**: vídeos curtos (até 60 s) em tela cheia, um por vez — arraste para cima/baixo, tocam sozinhos (toque para pausar, botão de som no topo). Na direita: **curtir, comentar, enviar e salvar** com os números; embaixo: autor, **Seguir**, legenda e visualizações. Abas *Para você · Seguindo*. Entrada pelo ícone ▶ no topo do Início (a barra de 5 itens continua igual) e pelo **+ → Lampejo**.
 - **Câmera** (inspirada no Instagram): fechar, **flash** (quando o celular deixa), **virar câmera**, **duração 15/30/60 s**, **velocidade 0,5x/1x/2x**, **temporizador 3/10 s**, **efeitos** (Natural, Vívido, P&B, Sépia, Frio, Quente, Noite), **adicionar áudio do celular** (toca e entra no vídeo), microfone liga/desliga, **escolher da galeria** e o disparo grande com anel de progresso. Modo **LAMPEJO** ou **CLARÃO**. Depois: revisar, legenda e publicar.
@@ -36,7 +53,7 @@ Este é o **app de verdade** (fase 3). O protótipo visual continua em https://b
 - **Admin de grupo**: editar nome/descrição/capa/aberto-fechado, **adicionar** pessoas pela busca, **tornar admin / tirar admin**, **remover** membros (o dono não pode ser removido) e **apagar posts e comentários** do grupo.
 - Ajustes → **Bloqueados e silenciados** para desfazer.
 
-**Ficou para depois:** Encontros, notificações push, chamadas de áudio e vídeo, "online agora", tela de posts salvos, várias fotos por post, recurso contra suspensão e configurações avançadas.
+**Ficou para depois:** chamadas de áudio e vídeo, "online agora", comunidades por cidade, enquetes, transcrição de áudio, música/figurinhas nos Clarões, selo de verificado e lives.
 
 ### Como colocar alguém na moderação
 No Supabase, abra **SQL Editor** e rode (trocando o e-mail da conta):
@@ -103,10 +120,13 @@ npm run build:demo       # gera dist-demo/ em modo demonstração (sem servidor)
 
 ## Testes
 
-- `npm run teste:rls` — cria um banco Postgres local, aplica as migrações e roda as migrações duas vezes + o `setup-completo.sql` por cima (para provar que dá para repetir) e confere 114 regras de segurança (RLS), incluindo bloqueio, silenciar, denúncias, moderação, admin de grupo, Clarões e Lampejos.
+- `npm run teste:rls` — cria um banco Postgres local, aplica as migrações e roda as migrações duas vezes + o `setup-completo.sql` por cima (para provar que dá para repetir) e confere 176 regras de segurança (RLS), incluindo bloqueio, silenciar, denúncias, moderação, admin de grupo, Clarões, Lampejos, conta privada, Encontros, reposts/marcações, painel, revisão de suspensão e excluir conta.
 - `npm run build:demo && npm run preview:demo`, depois `npm run teste:app -- http://localhost:4173/` — abre o Chrome como celular (390×844, toque) e testa o fluxo completo com duas pessoas: cadastro, posts de foto/vídeo/áudio, perfil, grupo, seguir, curtir, comentar, mensagens com foto e áudio, notificações, temas, Clarões (publicar, ver, visualizações), **voltar** (seta e gesto, link direto), **Lampejos e câmera** (gravar, efeito, galeria, publicar, curtir, salvar, visualização), denúncias, moderação, silenciar, bloquear/desbloquear e admin de grupo.
 - **Nunca** rode o `teste:app` contra o build de produção: ele cria contas e posts. O teste agora se recusa a rodar se o app apontar para um `*.supabase.co`.
 - `npm run teste:e2e` — sobe um "Supabase de mentira" local (login + PostgREST + arquivos) para testar o app no modo real sem conta. Gere o app com `VITE_SUPABASE_URL=http://127.0.0.1:54321` e a chave que ele mostra.
+
+- `node ferramentas/testar-v04.mjs <url> [prints] [--separar]` — novidades da 0.4 (perfil, editar perfil, conta privada com duas pessoas, carrossel, salvos, repost, Encontros, ajustes); `node ferramentas/testar-audio.mjs` — áudio das conversas (segurar, cancelar, travar, prévia, velocidade).
+- Edge Functions: `deno test -A --config supabase/functions/deno.json supabase/functions/testes/` (FCM, textos, e-mail de moderação ponta a ponta) e `supabase/functions/testes/enviar-push-local.mjs` (Web Push de verdade contra o banco local: cifra, preferências, bloqueio, inscrição vencida). `node ferramentas/juntar-funcoes.mjs` gera as versões de colar no painel (`supabase/functions/painel/`).
 
 ## App Android (APK)
 
@@ -118,6 +138,8 @@ sh ferramentas/gerar-apk.sh     # precisa de JDK 21 e Android SDK (platforms;and
 # APK: android/app/build/outputs/apk/debug/app-debug.apk
 ```
 
+Push no APK: coloque o `google-services.json` do Firebase na raiz do projeto antes de gerar (o script liga o FCM sozinho; o arquivo não vai para o Git).
+
 O APK gerado assim é de **teste (debug)**: instala por arquivo no celular (permitir "instalar apps desconhecidos"). Para a **Play Store** é preciso um APK/AAB assinado com uma chave sua (keystore) e uma conta de desenvolvedor Google Play.
 
 No celular também dá para instalar direto pelo site: abra https://blackfieldx9ops.github.io/clareira-app/ no Chrome → menu ⋮ → **Instalar app** (ou "Adicionar à tela inicial").
@@ -128,4 +150,6 @@ No celular também dá para instalar direto pelo site: abra https://blackfieldx9
 - `supabase/migrations/` — banco em etapas; `supabase/setup-completo.sql` — tudo junto para colar (gerado por `npm run banco:setup`)
 - `public/` — ícones, manifesto do app e imagens de demonstração (fictícias)
 - `binarios/` — imagens, ícones, fonte e mídias de teste guardadas em texto; `npm run dev`/`build` recriam os arquivos sozinhos (para trocar uma imagem: coloque o arquivo e rode `node ferramentas/binarios.mjs empacotar`)
+- `supabase/functions/` — Edge Functions (`enviar-push`, `alerta-moderacao`); `painel/` = versões de arquivo único para colar no painel
+- `docs/` — guias (configurar pelo celular)
 - `ferramentas/` — scripts de teste

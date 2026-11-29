@@ -18,3 +18,7 @@ ferramentas/*.wav
 # projeto Android gerado por ferramentas/gerar-apk.sh
 android/
 dist-demo
+dist-local/
+google-services.json
+android/app/google-services.json
+deno.lock

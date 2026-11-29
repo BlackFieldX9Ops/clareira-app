@@ -4,9 +4,8 @@
 # Também dá para rodar à mão em Actions → "Publicar no GitHub Pages" → Run workflow.
 name: Publicar no GitHub Pages
 
+# TEMPORÁRIO durante o envio da v0.4 em partes: sem publicar a cada parte
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -32,6 +31,8 @@ jobs:
         run: |
           if [ -n "${{ vars.VITE_SUPABASE_URL }}" ]; then echo "VITE_SUPABASE_URL=${{ vars.VITE_SUPABASE_URL }}" >> "$GITHUB_ENV"; fi
           if [ -n "${{ vars.VITE_SUPABASE_ANON_KEY }}" ]; then echo "VITE_SUPABASE_ANON_KEY=${{ vars.VITE_SUPABASE_ANON_KEY }}" >> "$GITHUB_ENV"; fi
+          # chave PÚBLICA do Web Push (a privada fica só nos segredos da Edge Function, nunca aqui)
+          if [ -n "${{ vars.VITE_VAPID_PUBLIC }}" ]; then echo "VITE_VAPID_PUBLIC=${{ vars.VITE_VAPID_PUBLIC }}" >> "$GITHUB_ENV"; fi
       - run: npm run build
       - run: cp dist/index.html dist/404.html
       - uses: actions/configure-pages@v5
