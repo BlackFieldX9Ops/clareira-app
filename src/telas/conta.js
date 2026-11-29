@@ -1,5 +1,6 @@
 // Boas-vindas, cadastro, entrar e recuperar senha.
 import { api } from "../api/index.js";
+import { campoCidadeHTML } from "../v05.js";
 import { $, icon, folha, marca, esc, toast } from "../ui.js";
 import { aoEntrar, aoSair, trocar, voltar } from "../main.js";
 
@@ -54,6 +55,7 @@ export function cadastrar() {
       <h2 style="font-size:24px;font-weight:800">Criar conta</h2>${avisoDemo()}
       <label class="campo"><span>Seu nome</span><input class="entrada" name="nome" autocomplete="name" required maxlength="60" placeholder="Como as pessoas te conhecem"></label>
       <label class="campo"><span>Nome de usuário</span><input class="entrada" name="usuario" autocomplete="username" autocapitalize="none" required maxlength="30" pattern="[a-z0-9_.]{3,30}" placeholder="ex.: maria.silva"></label>
+      ${campoCidadeHTML({ rotulo: "Sua cidade (opcional)", vazio: "Escolher cidade", nenhuma: "Prefiro não dizer" })}
       <label class="campo"><span>E-mail</span><input class="entrada" name="email" type="email" autocomplete="email" inputmode="email" required placeholder="voce@email.com"></label>
       <label class="campo"><span>Senha</span><input class="entrada" name="senha" type="password" autocomplete="new-password" required minlength="6" placeholder="Pelo menos 6 caracteres"></label>
       <label style="display:flex;gap:10px;align-items:flex-start;font-size:13.5px;color:var(--tinta-2)"><input type="checkbox" name="aceito" required style="margin-top:3px;width:18px;height:18px;accent-color:var(--azul)">
@@ -71,7 +73,7 @@ export function cadastrar() {
       if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error("Digite um e-mail válido.");
       if (senha.length < 6) throw new Error("A senha precisa ter pelo menos 6 caracteres.");
       if (!d.get("aceito")) throw new Error("Confirme que tem 13 anos ou mais.");
-      const r = await api.cadastrar({ email, senha, nome, usuario });
+      const r = await api.cadastrar({ email, senha, nome, usuario, cidadeId: +d.get("cidade_id") || null });
       if (r.precisaConfirmar) { $("#tela").innerHTML = confirmeEmail(email); return; }
       await api.sessao(); await aoEntrar(); toast("Conta criada! Bem-vinda(o) 💙"); trocar("#/inicio");
     }) } };

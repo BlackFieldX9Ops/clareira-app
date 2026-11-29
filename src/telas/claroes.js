@@ -3,6 +3,7 @@ import { api } from "../api/index.js";
 import { trocar } from "../main.js";
 import { $, $$, icon, av, esc, tempo, toast, folhaOpcoes, audioHTML } from "../ui.js";
 import { denunciar } from "./seguranca.js";
+import { lerMeta } from "./clarao-editor.js";
 
 const primeiro = (n) => String(n || "").split(" ")[0];
 const restam = (iso) => { const h = Math.max(0, Math.round((new Date(iso) - Date.now()) / 36e5)); return h <= 1 ? "some em menos de 1 h" : `some em ${h} h`; };
@@ -28,15 +29,17 @@ export async function telaClarao({ autor }, q) {
       <button class="ibtn liso" data-a="clMenu" aria-label="Mais opções">${icon("more")}</button><a class="ibtn liso" href="#/inicio" aria-label="Fechar" data-a="clFechar">${icon("close")}</a></div>
     <div class="story-midia" id="clMidia"></div>
     <button class="story-zona esq" data-a="clAnt" aria-label="Anterior"></button><button class="story-zona dir" data-a="clProx" aria-label="Próximo"></button>
-    <div class="story-rodape"><p id="clLegenda"></p>${meu ? `<button class="btn sm suave" data-a="clVistas" id="clVistas">${icon("eye")}<span>Visualizações</span></button>` : ""}</div>
+    <div class="story-rodape"><div class="story-musica" id="clMusica" hidden></div><p id="clLegenda"></p>${meu ? `<button class="btn sm suave" data-a="clVistas" id="clVistas">${icon("eye")}<span>Visualizações</span></button>` : ""}</div>
   </div>`;
   const sair = () => { const prox = grupos.slice(gi + 1).find((x) => x.novos && x.autor.id !== eu.id); trocar(prox ? `#/clarao/${prox.autor.id}` : "#/inicio"); };
   const mostrar = async () => {
     clearTimeout(timer); timer = null; media?.pause?.(); const it = g.itens[i]; const v = ++vez;
     $$(".story-barras i").forEach((b, k) => { const x = b.firstChild; x.style.transition = "none"; x.style.width = k < i ? "100%" : "0%"; });
-    $("#clTempo").textContent = `${tempo(it.criado_em)} · ${restam(it.expira_em)}`; $("#clLegenda").textContent = it.legenda || "";
+    const meta = lerMeta(it.legenda); if (it.musica) meta.musica = it.musica; // coluna nova; Clarões antigos têm a música no fim da legenda
+    $("#clTempo").textContent = `${tempo(it.criado_em)} · ${restam(it.expira_em)}`; $("#clLegenda").textContent = meta.legenda || "";
+    const chip = $("#clMusica"); if (chip) { if (meta.musica) { chip.hidden = false; chip.innerHTML = `${icon("musica")}<span>${esc(meta.musica)}</span>`; } else { chip.hidden = true; chip.innerHTML = ""; } }
     const box = $("#clMidia");
-    box.innerHTML = it.midia_tipo === "foto" ? `<img src="${esc(it.midia_url)}" alt="${esc(it.legenda || "Clarão")}">`
+    box.innerHTML = it.midia_tipo === "foto" ? `<img src="${esc(it.midia_url)}" alt="${esc(meta.legenda || "Clarão")}">`
       : it.midia_tipo === "video" ? `<video src="${esc(it.midia_url)}" playsinline autoplay></video>`
       : `<div class="story-audio">${icon("mic")}${audioHTML(it.midia_url)}</div>`;
     media = $("video", box) || null;

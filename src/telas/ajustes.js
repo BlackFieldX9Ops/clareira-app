@@ -6,7 +6,7 @@ import { estadoPush, ativarPush, desativarPush } from "../push.js";
 
 const chave = (nome, on, titulo, desc, ic) => `<label class="linha alternar">${icon(ic)}<span class="meio"><b>${titulo}</b>${desc ? `<small>${desc}</small>` : ""}</span><input type="checkbox" class="chave" data-k="${nome}" ${on ? "checked" : ""}></label>`;
 const seta = () => icon("chevright").replace("<svg", '<svg style="width:18px;height:18px;color:var(--tinta-3)"');
-export const linhaLink = (href, ic, t, d = "") => `<a class="linha" href="${href}">${icon(ic)}<span class="meio"><b>${t}</b>${d ? `<small>${d}</small>` : ""}</span>${seta()}</a>`;
+export const linhaLink = (href, ic, t, d = "", cls = "") => `<a class="linha${cls ? " " + cls : ""}" href="${href}">${icon(ic)}<span class="meio"><b>${t}</b>${d ? `<small>${d}</small>` : ""}</span>${seta()}</a>`;
 
 export async function telaNotificacoesAjustes() {
   const [d, push] = await Promise.all([api.meusDados(), estadoPush().catch(() => ({ ok: false, motivo: "Indisponível" }))]); const n = d.config?.notif || {};
@@ -55,7 +55,7 @@ export async function telaPrivacidade() {
 
 export function telaSobre() {
   return { nav: "perfil", semBarra: true, html: `${topo("Sobre a Clareira", { voltar: "#/ajustes" })}
-    <div class="sobre">${marca()}<p>Uma rede social brasileira para fotos, vídeos, áudios, grupos e encontros — em ordem cronológica, sem algoritmo escolhendo por você.</p><small>Versão 0.4 · ${api.modo === "demo" ? "modo demonstração" : "conectado ao servidor"}</small></div>
+    <div class="sobre">${marca()}<p>Uma rede social brasileira para fotos, vídeos, áudios, grupos e encontros — em ordem cronológica, sem algoritmo escolhendo por você.</p><small>Versão 0.5 · ${api.modo === "demo" ? "modo demonstração" : "conectado ao servidor"}</small></div>
     <div class="cartao">${linhaLink("#/termos", "doc", "Termos de uso")}${linhaLink("#/politica-privacidade", "shield", "Política de privacidade")}
       <a class="linha" href="mailto:crms37840@gmail.com?subject=Clareira">${icon("chat")}<span class="meio"><b>Fale com a gente</b><small>Dúvidas, sugestões ou problemas</small></span>${seta()}</a></div>` };
 }
@@ -127,3 +127,39 @@ export async function telaRevisoes() {
       decidir: async (el) => { const resp = prompt(el.dataset.ok ? "Mensagem para a pessoa (opcional)" : "Motivo (a pessoa vai ver)", "") ?? null; if (resp === null) return; await api.decidirRevisao(el.dataset.id, !!el.dataset.ok, resp); toast(el.dataset.ok ? "Suspensão retirada" : "Suspensão mantida"); render(); },
     } };
 }
+
+export async function telaConversas() {
+  const d = await api.meusDados(); const atual = d.config?.quem_mensagem || "todos";
+  const opcoes = (k, agora, lista) => `<div class="seg" role="radiogroup">${lista.map(([v, l]) => `<button role="radio" class="${agora === v ? "on" : ""}" aria-checked="${agora === v}" data-a="opcao" data-k="${k}" data-v="${v}">${l}</button>`).join("")}</div>`;
+  return { nav: "perfil", semBarra: true, html: `${topo("Conversas", { voltar: "#/ajustes" })}
+    <div class="sec"><h2>Quem pode me mandar mensagem</h2></div>
+    <div class="pad">${opcoes("quem_mensagem", atual, [["todos", "Todos"], ["seguidos", "Quem eu sigo"], ["ninguem", "Ninguém"]])}<p class="dica" style="margin-top:8px">Conversas que já existem continuam abertas. Você também encontra isso em Privacidade.</p></div>`,
+    acoes: { opcao: async (el) => { await api.salvarConfig({ [el.dataset.k]: el.dataset.v }); toast("Salvo"); render(); } } };
+}
+
+const fmtBytes = (n) => { n = Math.max(0, Number(n) || 0); if (n < 1024) return `${n} B`; if (n < 1048576) return `${(n / 1024).toFixed(1).replace(".", ",")} KB`; return `${(n / 1048576).toFixed(1).replace(".", ",")} MB`; };
+
+export async function telaDados() {
+  let uso = 0, cota = 0;
+  try { const e = await navigator.storage?.estimate?.(); if (e) { uso = e.usage || 0; cota = e.quota || 0; } } catch { /* */ }
+  let local = 0; try { local = new Blob([Object.entries(localStorage).map(([k, v]) => k + v).join("")]).size; } catch { /* */ }
+  return { nav: "perfil", semBarra: true, html: `${topo("Armazenamento e dados", { voltar: "#/ajustes" })}
+    <div class="sec"><h2>Neste aparelho</h2></div>
+    <div class="cartao">
+      <div class="linha">${icon("caixa")}<span class="meio"><b>Uso estimado</b><small>${fmtBytes(uso)}${cota ? ` de ${fmtBytes(cota)} disponíveis` : ""}</small></span></div>
+      <div class="linha">${icon("doc")}<span class="meio"><b>Dados locais do app</b><small>${fmtBytes(local)} no aparelho (login e preferências)</small></span></div>
+    </div>
+    <p class="dica pad">Isso é o que o app guarda neste celular. Fotos, vídeos e sua conta ficam no servidor e não entram nesta conta.</p>
+    <div class="pad" style="display:grid;gap:10px;padding:16px 16px 30px">
+      <button class="btn suave bloco" data-a="limparCache">${icon("caixa")}Limpar cache</button>
+    </div>`,
+    acoes: { limparCache: async (el) => {
+      el.classList.add("carregando");
+      try {
+        if (globalThis.caches?.keys) { const ks = await caches.keys(); await Promise.all(ks.map((k) => caches.delete(k))); }
+        toast("Cache limpo. Seus posts e sua conta continuam no lugar.");
+      } catch (e) { toast(e.message || "Não deu para limpar o cache."); }
+      finally { el.classList.remove("carregando"); }
+    } } };
+}
+
