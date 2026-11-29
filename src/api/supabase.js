@@ -1,5 +1,6 @@
 // Adaptador real: Supabase (Auth + Postgres com RLS + Storage + Realtime).
 import { createClient } from "@supabase/supabase-js";
+import { validarEnquete } from "./regras.js";
 import { extensao } from "../midia.js";
 
 const ehUuid = (s) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
@@ -53,9 +54,17 @@ export function criarApiSupabase(url, chave) {
     if (faltam.length) ok(await sb.from("perfis").select("*").in("id", faltam)).forEach(guardaPerfil);
     return (id) => perfisCache.get(id) || { id, nome: "Alguém", usuario: "" };
   }
-  const postDe = (r) => ({ id: r.id, autor: { id: r.autor, nome: r.autor_nome, usuario: r.autor_usuario, avatar_url: r.autor_avatar }, grupo: r.grupo_id ? { id: r.grupo_id, nome: r.grupo_nome } : null,
+  const postDe = (r) => ({ id: r.id, autor: { id: r.autor, nome: r.autor_nome, usuario: r.autor_usuario, avatar_url: r.autor_avatar, verificado: !!r.autor_verificado }, grupo: r.grupo_id ? { id: r.grupo_id, nome: r.grupo_nome } : null,
     legenda: r.legenda, midia_tipo: r.midia_tipo, midia_url: pub("posts", r.midia_path), criado_em: r.criado_em, curtidas: Number(r.curtidas), comentarios: Number(r.comentarios), curti: r.curti, oculto: !!r.oculto,
-    extras: (r.extras || []).map((x) => pub("posts", x)), salvei: !!r.salvei, lampejo: !!r.lampejo, reposts: Number(r.reposts || 0), repostei: !!r.repostei, marcados: r.marcados || [] });
+    extras: (r.extras || []).map((x) => pub("posts", x)), salvei: !!r.salvei, lampejo: !!r.lampejo, reposts: Number(r.reposts || 0), repostei: !!r.repostei, marcados: r.marcados || [],
+    cidade_id: r.cidade_id || null, transcricao: r.transcricao || null, enquete: null });
+  // junta as enquetes (resultados e o meu voto) nos posts que têm
+  async function comEnquetes(posts) {
+    const ids = posts.map((p) => p.id); if (!ids.length) return posts;
+    const { data, error } = await sb.rpc("enquetes_de", { p_posts: ids }); if (error) return posts; // banco sem a migração 6: segue sem enquetes
+    const por = new Map((data || []).map((e) => [e.post_id, { opcoes: e.opcoes, fecha_em: e.fecha_em, votos: e.votos, total: e.total, meu: e.meu }]));
+    for (const p of posts) p.enquete = por.get(p.id) || null; return posts;
+  }
   const notaViva = (p) => (p?.nota && p.nota_em && Date.now() - new Date(p.nota_em) < 864e5 ? p.nota : "");
 
   const api = {
@@ -68,8 +77,9 @@ export function criarApiSupabase(url, chave) {
       return { user: { id: u.id, email: u.email } };
     },
     aoMudarSessao(cb) { return sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") euCache = null; cb(ev); }).data.subscription.unsubscribe; },
-    async cadastrar({ email, senha, nome, usuario }) {
-      const data = ok(await sb.auth.signUp({ email, password: senha, options: { data: { nome, usuario }, emailRedirectTo: voltarPara() } }));
+    async cadastrar({ email, senha, nome, usuario, cidadeId = null }) {
+      const meta = { nome, usuario }; if (cidadeId) meta.cidade_id = String(cidadeId);
+      const data = ok(await sb.auth.signUp({ email, password: senha, options: { data: meta, emailRedirectTo: voltarPara() } }));
       if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) throw new Error("Esse e-mail já tem conta. Tente entrar.");
       return { precisaConfirmar: !data.session };
     },
@@ -98,9 +108,10 @@ export function criarApiSupabase(url, chave) {
         eu ? sb.from("pedidos_seguir").select("*", { count: "exact", head: true }).eq("alvo", p.id).then((r) => r.count || 0) : 0]);
       return { ...p, nota: notaViva(p), seguidores, seguindo, posts, sigo, meSegue, bloqueei, silenciei, pedidoEnviado, pedidos, podeVer: eu || !p.privado || sigo };
     },
-    async atualizarPerfil({ nome, usuario, bio, avatar, localizacao, site, whatsapp, privado, nascimento, genero }) {
+    async atualizarPerfil({ nome, usuario, bio, avatar, localizacao, site, whatsapp, privado, nascimento, genero, cidadeId }) {
       const mud = { nome, usuario, bio };
       for (const [k, v] of Object.entries({ localizacao, site, whatsapp, privado })) if (v !== undefined) mud[k] = v;
+      if (cidadeId !== undefined) mud.cidade_id = cidadeId || null;
       if (nascimento !== undefined || genero !== undefined) ok(await sb.from("perfis_privados").upsert({ id: uid(), nascimento: nascimento || null, genero: genero || null, atualizado_em: new Date().toISOString() }));
       if (avatar) mud.avatar_url = pub("avatares", await subir("avatares", uid(), avatar));
       euCache = guardaPerfil(ok(await sb.from("perfis").update(mud).eq("id", uid()).select().single()));
@@ -148,28 +159,53 @@ export function criarApiSupabase(url, chave) {
     },
 
     // ---------- posts ----------
-    async feed({ antes = null, autor = null, grupo = null, salvos = false, repostou = null, marcado = null } = {}) {
-      return ok(await sb.rpc("feed", { p_antes: antes, p_limite: 15, p_autor: autor, p_grupo: grupo, p_salvos: salvos, p_repostou: repostou, p_marcado: marcado })).map(postDe);
+    async feed({ antes = null, autor = null, grupo = null, salvos = false, repostou = null, marcado = null, escopo = null } = {}) {
+      const args = { p_antes: antes, p_limite: 15, p_autor: autor, p_grupo: grupo, p_salvos: salvos, p_repostou: repostou, p_marcado: marcado };
+      if (escopo) args.p_escopo = escopo; // Minha cidade · Região · Brasil
+      return comEnquetes(ok(await sb.rpc("feed", args)).map(postDe));
     },
     async post(id) {
-      const r = ok(await sb.from("posts").select("*, perfis!posts_autor_fkey(nome, usuario, avatar_url), grupos(nome)").eq("id", id).maybeSingle());
+      const r = ok(await sb.from("posts").select("*, perfis!posts_autor_fkey(nome, usuario, avatar_url, verificado), grupos(nome)").eq("id", id).maybeSingle());
       if (!r) return null;
       const [c1, c2, eu, sv] = await Promise.all([
         sb.from("curtidas").select("*", { count: "exact", head: true }).eq("post_id", id), sb.from("comentarios").select("*", { count: "exact", head: true }).eq("post_id", id),
         sb.from("curtidas").select("post_id").eq("post_id", id).eq("usuario_id", uid()).maybeSingle(), sb.from("salvos").select("post_id").eq("post_id", id).eq("usuario_id", uid()).maybeSingle()]);
-      return postDe({ ...r, salvei: !!sv.data, autor_nome: r.perfis?.nome, autor_usuario: r.perfis?.usuario, autor_avatar: r.perfis?.avatar_url, grupo_nome: r.grupos?.nome, curtidas: c1.count || 0, comentarios: c2.count || 0, curti: !!eu.data });
+      return (await comEnquetes([postDe({ ...r, salvei: !!sv.data, autor_nome: r.perfis?.nome, autor_usuario: r.perfis?.usuario, autor_avatar: r.perfis?.avatar_url, autor_verificado: r.perfis?.verificado, grupo_nome: r.grupos?.nome, curtidas: c1.count || 0, comentarios: c2.count || 0, curti: !!eu.data })]))[0];
     },
-    async criarPost({ legenda, blob, tipo, grupoId, lampejo = false, duracao = null, extras = [], marcados = [] }) {
+    async criarPost({ legenda, blob, tipo, grupoId, lampejo = false, duracao = null, extras = [], marcados = [], cidadeId = null, transcricao = null, enquete = null }) {
+      if (enquete) validarEnquete(enquete);
       if (lampejo && (tipo !== "video" || !blob)) throw new Error("O Lampejo precisa de um vídeo.");
       if (extras.length > 9) throw new Error("No máximo 10 fotos por post.");
       const midia_path = blob ? await subir("posts", uid(), blob) : null;
       const linha = { autor: uid(), legenda: legenda || "", grupo_id: grupoId || null, midia_tipo: blob ? tipo : null, midia_path };
       if (extras.length && tipo === "foto") linha.extras = await Promise.all(extras.map((b) => subir("posts", uid(), b)));
       if (lampejo) Object.assign(linha, { lampejo: true, duracao: duracao ? Math.min(60, Math.round(duracao * 10) / 10) : null });
+      if (cidadeId && !grupoId) linha.cidade_id = cidadeId;
+      if (transcricao && blob && (tipo === "audio" || tipo === "video")) linha.transcricao = transcricao.slice(0, 5000);
       const novo = ok(await sb.from("posts").insert(linha).select("id").single()).id;
+      if (enquete) {
+        const { error } = await sb.from("enquetes").insert({ post_id: novo, opcoes: enquete.opcoes.map((o) => o.trim()), fecha_em: new Date(Date.now() + enquete.horas * 36e5).toISOString() });
+        if (error) { await sb.from("posts").delete().eq("id", novo); throw new Error(traduzErro(error)); }
+      }
       if (marcados.length) await sb.from("marcacoes").insert(marcados.map((u) => ({ post_id: novo, usuario_id: u })));
       return novo;
     },
+    async votar(postId, opcao) {
+      const { error } = await sb.from("enquete_votos").insert({ post_id: postId, usuario_id: uid(), opcao });
+      if (error) throw new Error(error.code === "23505" ? "Você já votou nesta enquete." : /row-level|permission/i.test(error.message) ? "Esta enquete já encerrou." : traduzErro(error));
+      return (await comEnquetes([{ id: postId }]))[0].enquete;
+    },
+    async definirTranscricao(tipo, id, texto) {
+      const t = (texto || "").trim().slice(0, 5000) || null;
+      ok(await sb.from(tipo === "mensagem" ? "mensagens" : "posts").update({ transcricao: t }).eq("id", id).select("id"));
+    },
+    // transcrição pelo servidor (opcional): Edge Function "transcrever" ligada a um serviço compatível com Whisper
+    transcricaoServidor: import.meta.env.VITE_TRANSCRICAO === "1",
+    async transcreverNoServidor(tipo, id) {
+      const { data, error } = await sb.functions.invoke("transcrever", { body: { tipo, id } });
+      if (error) throw new Error("O servidor não conseguiu transcrever agora."); return data?.texto || "";
+    },
+    async definirVerificado(id, valor) { ok(await sb.rpc("definir_verificado", { p_usuario: id, p_valor: !!valor })); perfisCache.delete(id); },
     async repostar(id, on) {
       if (on) { const { error } = await sb.from("reposts").insert({ post_id: id, usuario_id: uid() }); if (error && error.code !== "23505") throw new Error(traduzErro(error)); }
       else ok(await sb.from("reposts").delete().eq("post_id", id).eq("usuario_id", uid()));
@@ -181,7 +217,9 @@ export function criarApiSupabase(url, chave) {
     },
     // ---------- Lampejos (vídeos curtos) ----------
     async lampejos({ antes = null, autor = null } = {}) {
-      return ok(await sb.rpc("lampejos", { p_antes: antes, p_limite: 10, p_autor: autor })).map((r) => ({ id: r.id, autor: { id: r.autor, nome: r.autor_nome, usuario: r.autor_usuario, avatar_url: r.autor_avatar },
+      const rs = ok(await sb.rpc("lampejos", { p_antes: antes, p_limite: 10, p_autor: autor }));
+      const get = await perfisPorId(rs.map((r) => r.autor)).catch(() => () => ({})); // selo de verificado (a função lampejos não devolve)
+      return rs.map((r) => ({ id: r.id, autor: { id: r.autor, nome: r.autor_nome, usuario: r.autor_usuario, avatar_url: r.autor_avatar, verificado: !!get(r.autor).verificado },
         legenda: r.legenda, midia_tipo: "video", midia_url: pub("posts", r.midia_path), duracao: r.duracao ? Number(r.duracao) : null, criado_em: r.criado_em,
         curtidas: Number(r.curtidas), comentarios: Number(r.comentarios), vistas: r.vistas || 0, curti: r.curti, salvei: r.salvei, sigo: r.sigo, oculto: !!r.oculto, lampejo: true }));
     },
@@ -254,9 +292,11 @@ export function criarApiSupabase(url, chave) {
       if (antes) q = q.lt("criado_em", antes);
       return api._enriquecer(ok(await q).reverse());
     },
-    async enviarMensagem(convId, { texto = "", blob = null, tipo = null }) {
+    async enviarMensagem(convId, { texto = "", blob = null, tipo = null, transcricao = null }) {
       const midia_path = blob ? await subir("mensagens", convId, blob) : null;
-      const r = ok(await sb.from("mensagens").insert({ conversa_id: convId, autor: uid(), texto, midia_tipo: blob ? tipo : null, midia_path }).select().single());
+      const linha = { conversa_id: convId, autor: uid(), texto, midia_tipo: blob ? tipo : null, midia_path };
+      if (transcricao && blob && tipo === "audio") linha.transcricao = transcricao.slice(0, 5000);
+      const r = ok(await sb.from("mensagens").insert(linha).select().single());
       return (await api._enriquecer([r]))[0];
     },
     async marcarLida(convId) { await sb.from("conversa_membros").update({ lida_em: new Date().toISOString() }).eq("conversa_id", convId).eq("usuario_id", uid()); },
@@ -324,13 +364,15 @@ export function criarApiSupabase(url, chave) {
       const rs = ok(await sb.from("claroes").select("*").gt("expira_em", new Date().toISOString()).order("criado_em").limit(300));
       const vistos = new Set(rs.length ? ok(await sb.from("clarao_vistas").select("clarao_id").eq("usuario_id", uid()).in("clarao_id", rs.map((r) => r.id))).map((r) => r.clarao_id) : []);
       const get = await perfisPorId(rs.map((r) => r.autor)); const por = new Map();
-      for (const r of rs) { if (!por.has(r.autor)) por.set(r.autor, { autor: get(r.autor), itens: [] }); por.get(r.autor).itens.push({ id: r.id, midia_tipo: r.midia_tipo, midia_url: pub("posts", r.midia_path), legenda: r.legenda, criado_em: r.criado_em, expira_em: r.expira_em, visto: r.autor === uid() || vistos.has(r.id) }); }
+      for (const r of rs) { if (!por.has(r.autor)) por.set(r.autor, { autor: get(r.autor), itens: [] }); por.get(r.autor).itens.push({ id: r.id, midia_tipo: r.midia_tipo, midia_url: pub("posts", r.midia_path), legenda: r.legenda, musica: r.musica || null, criado_em: r.criado_em, expira_em: r.expira_em, visto: r.autor === uid() || vistos.has(r.id) }); }
       return [...por.values()].map((g) => ({ ...g, novos: g.itens.some((i) => !i.visto) })).sort((a, b) => (a.autor.id === uid() ? -1 : b.autor.id === uid() ? 1 : b.novos - a.novos || (a.itens.at(-1).criado_em < b.itens.at(-1).criado_em ? 1 : -1)));
     },
-    async criarClarao({ blob, tipo, legenda = "" }) {
+    async criarClarao({ blob, tipo, legenda = "", musica = null, musicaInicio = null }) {
       if (!blob) throw new Error("Escolha uma foto, vídeo ou áudio para o Clarão.");
       const midia_path = await subir("posts", uid(), blob);
-      return ok(await sb.from("claroes").insert({ midia_tipo: tipo, midia_path, legenda }).select("id").single()).id;
+      const linha = { midia_tipo: tipo, midia_path, legenda };
+      if (musica) Object.assign(linha, { musica: String(musica).trim().slice(0, 60), musica_inicio: musicaInicio == null ? null : Math.max(0, Math.round(musicaInicio * 100) / 100) }); // coluna da migração 7
+      return ok(await sb.from("claroes").insert(linha).select("id").single()).id;
     },
     async verClarao(id) { await sb.from("clarao_vistas").upsert({ clarao_id: id, usuario_id: uid() }, { onConflict: "clarao_id,usuario_id", ignoreDuplicates: true }); },
     async vistasClarao(id) { const rs = ok(await sb.from("clarao_vistas").select("usuario_id, visto_em").eq("clarao_id", id).order("visto_em", { ascending: false })); const get = await perfisPorId(rs.map((r) => r.usuario_id)); return rs.map((r) => ({ ...get(r.usuario_id), visto_em: r.visto_em })); },
@@ -344,7 +386,7 @@ export function criarApiSupabase(url, chave) {
 
     // ---------- destaques ----------
     async destaques(autor) {
-      const ds = ok(await sb.from("destaques").select("*, destaque_itens(id, midia_tipo, midia_path, legenda, criado_em)").eq("autor", autor).order("criado_em"));
+      const ds = ok(await sb.from("destaques").select("*, destaque_itens(id, midia_tipo, midia_path, legenda, musica, criado_em)").eq("autor", autor).order("criado_em"));
       return ds.map((d) => ({ id: d.id, titulo: d.titulo, autor, itens: (d.destaque_itens || []).sort((a, b) => (a.criado_em < b.criado_em ? -1 : 1)).map((i) => ({ ...i, midia_url: pub("posts", i.midia_path) })) })).filter((d) => d.itens.length);
     },
     async destacarClarao(clarao, destaque = null, titulo = null) { return ok(await sb.rpc("destacar_clarao", { p_clarao: clarao, p_destaque: destaque, p_titulo: titulo })); },
@@ -352,8 +394,9 @@ export function criarApiSupabase(url, chave) {
     async renomearDestaque(id, titulo) { ok(await sb.from("destaques").update({ titulo }).eq("id", id)); },
 
     // ---------- Encontros ----------
-    async encontros({ filtro = "proximos", grupo = null, cidade = null } = {}) {
-      return ok(await sb.rpc("encontros_lista", { p_filtro: filtro, p_grupo: grupo, p_cidade: cidade, p_limite: 40 })).map(encontroDe);
+    async encontros({ filtro = "proximos", grupo = null, cidade = null, escopo = null } = {}) {
+      const args = { p_filtro: filtro, p_grupo: grupo, p_cidade: cidade, p_limite: 40 }; if (escopo && escopo !== "brasil") args.p_escopo = escopo;
+      return ok(await sb.rpc("encontros_lista", args)).map(encontroDe);
     },
     async encontro(id) {
       const e = ok(await sb.from("encontros").select("*, grupos(nome)").eq("id", id).maybeSingle()); if (!e) return null;
@@ -362,8 +405,9 @@ export function criarApiSupabase(url, chave) {
       return { ...encontroDe({ ...e, grupo_nome: e.grupos?.nome, vou: ps.filter((x) => x.resposta === "vou").length, talvez: ps.filter((x) => x.resposta === "talvez").length, minha: ps.find((x) => x.usuario_id === uid())?.resposta || null }),
         autor: get(e.autor), pessoas: ps.map((x) => ({ ...get(x.usuario_id), resposta: x.resposta })), podeEditar: e.autor === uid() };
     },
-    async criarEncontro({ titulo, descricao = "", inicio, fim = null, local = "", cidade = "", link = "", grupoId = null, capa = null }) {
+    async criarEncontro({ titulo, descricao = "", inicio, fim = null, local = "", cidade = "", link = "", grupoId = null, capa = null, cidadeId = null }) {
       const linha = { autor: uid(), titulo, descricao, inicio, fim: fim || null, local, cidade, link, grupo_id: grupoId || null };
+      if (cidadeId) linha.cidade_id = cidadeId;
       if (capa) linha.capa_path = await subir("posts", uid(), capa);
       const id = ok(await sb.from("encontros").insert(linha).select("id").single()).id;
       await sb.from("encontro_presencas").insert({ encontro_id: id, usuario_id: uid(), resposta: "vou" });
@@ -430,7 +474,7 @@ export function criarApiSupabase(url, chave) {
   function encontroDe(r) {
     return { id: r.id, titulo: r.titulo, descricao: r.descricao, capa_url: pub("posts", r.capa_path), inicio: r.inicio, fim: r.fim, local: r.local, cidade: r.cidade, link: r.link, cancelado: !!r.cancelado,
       grupo: r.grupo_id ? { id: r.grupo_id, nome: r.grupo_nome } : null, vou: Number(r.vou || 0), talvez: Number(r.talvez || 0), minha: r.minha || null,
-      autor: { id: r.autor, nome: r.autor_nome, usuario: r.autor_usuario, avatar_url: r.autor_avatar } };
+      autor: { id: r.autor, nome: r.autor_nome, usuario: r.autor_usuario, avatar_url: r.autor_avatar, verificado: !!r.autor_verificado }, cidade_id: r.cidade_id || null };
   }
   return api;
 }

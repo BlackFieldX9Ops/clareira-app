@@ -15,6 +15,7 @@ import * as claroes from "./telas/claroes.js";
 import * as lampejos from "./telas/lampejos.js";
 import * as encontros from "./telas/encontros.js";
 import * as ajustes from "./telas/ajustes.js";
+import * as v05 from "./v05.js";
 
 // ---------- tema: segue o sistema; Ajustes pode fixar ----------
 export function aplicarTema() {
@@ -36,7 +37,7 @@ export function telaMae(hash = location.hash) {
   const mapa = { chat: "#/mensagens", "nova-conversa": "#/mensagens", ajustes: "#/perfil", "nova-senha": "#/ajustes", bloqueados: "#/ajustes", moderacao: "#/ajustes",
     "editar-perfil": "#/perfil", "criar-grupo": "#/grupos", entrar: "#/boas-vindas", cadastrar: "#/boas-vindas", recuperar: "#/entrar", gravar: "#/lampejos", "lampejo-novo": "#/gravar",
     painel: "#/perfil", pedidos: "#/perfil", destaque: "#/perfil", encontros: "#/grupos", encontro: "#/encontros", "novo-encontro": "#/encontros",
-    privacidade: "#/ajustes", "ajustes-notificacoes": "#/ajustes", sobre: "#/ajustes", termos: "#/sobre", "politica-privacidade": "#/sobre", "excluir-conta": "#/ajustes", revisoes: "#/moderacao", suspensa: "#/inicio" };
+    privacidade: "#/ajustes", "ajustes-notificacoes": "#/ajustes", "ajustes-conversas": "#/ajustes", "ajustes-dados": "#/ajustes", sobre: "#/ajustes", termos: "#/sobre", "politica-privacidade": "#/sobre", "excluir-conta": "#/ajustes", revisoes: "#/moderacao", suspensa: "#/inicio" };
   if (s[0] === "grupo") return s.length > 2 ? `#/grupo/${s[1]}` : "#/grupos";
   if (s[0] === "perfil" && s.length > 2) return `#/perfil/${s[1]}`;
   if (s[0] === "nova-senha" && !logado) return "#/boas-vindas";
@@ -61,7 +62,7 @@ const ROTAS = [
   ["denunciar/:tipo/:id", seguranca.telaDenunciar], ["bloqueados", seguranca.telaBloqueados], ["moderacao", seguranca.telaModeracao], ["clarao/:autor", claroes.telaClarao],
   ["painel", perfil.telaPainel], ["pedidos", perfil.telaPedidos], ["destaque/:id", perfil.telaDestaque],
   ["encontros", encontros.telaEncontros], ["encontro/:id", encontros.telaEncontro], ["novo-encontro", encontros.telaNovoEncontro],
-  ["privacidade", ajustes.telaPrivacidade], ["ajustes-notificacoes", ajustes.telaNotificacoesAjustes], ["sobre", ajustes.telaSobre], ["termos", ajustes.telaTermos], ["politica-privacidade", ajustes.telaPolitica],
+  ["privacidade", ajustes.telaPrivacidade], ["ajustes-notificacoes", ajustes.telaNotificacoesAjustes], ["ajustes-conversas", ajustes.telaConversas], ["ajustes-dados", ajustes.telaDados], ["sobre", ajustes.telaSobre], ["termos", ajustes.telaTermos], ["politica-privacidade", ajustes.telaPolitica],
   ["excluir-conta", ajustes.telaExcluir], ["revisoes", ajustes.telaRevisoes], ["suspensa", ajustes.telaSuspensa],
   ["lampejos", lampejos.telaLampejos], ["gravar", lampejos.telaGravar], ["lampejo-novo", lampejos.telaLampejoNovo],
 ];
@@ -82,11 +83,14 @@ export async function render() {
   const v = ++versao;
   if (limparTela) { try { limparTela(); } catch { /* nada */ } limparTela = null; }
   fecharFolha();
+  const cam0 = (location.hash || "#/inicio").replace(/^#\/?/, "").split("?")[0].split("/")[0];
+  const modoAj = /^(ajustes|ajustes-notificacoes|ajustes-conversas|ajustes-dados|privacidade|sobre|termos|politica-privacidade|excluir-conta|nova-senha|bloqueados|moderacao|revisoes)$/.test(cam0);
+  document.body.classList.toggle("modo-ajustes", modoAj);
   const m = achar(location.hash || "#/inicio");
   if (!m) { trocar(logado ? "#/inicio" : "#/boas-vindas"); return; }
   if (!m.opt.publica && !logado) { trocar("#/boas-vindas"); return; }
   if (m.opt.publica && logado && !location.hash.startsWith("#/nova-senha")) { trocar("#/inicio"); return; }
-  const tela = $("#tela"); const t = setTimeout(() => { if (v === versao) tela.innerHTML = carregando(); }, 180);
+  const tela = $("#tela"); const t = setTimeout(() => { if (v === versao) tela.innerHTML = carregando(); }, modoAj ? 1e9 : 180);
   let res;
   try { res = await m.fn(m.params, m.q); } catch (e) {
     if (!m.opt.publica && !(await api.sessao().catch(() => null))) { clearTimeout(t); aoSair(); trocar("#/boas-vindas"); return; } // sessão expirou
@@ -127,10 +131,12 @@ const A = {
     { ic: "video", t: "Vídeo", d: "Até 50 MB", f: () => (location.hash = "#/postar?tipo=video") },
     { ic: "mic", t: "Áudio", d: "Grave agora ou envie um arquivo", f: () => (location.hash = "#/postar?tipo=audio") },
     { ic: "edit", t: "Só texto", d: "Um recado para quem te segue", f: () => (location.hash = "#/postar?tipo=texto") },
+    { ic: "check", t: "Enquete", d: "Uma pergunta com 2 a 4 opções", f: () => (location.hash = "#/postar?tipo=texto&enquete=1") },
     { ic: "calendario", t: "Encontro", d: "Marque um evento: data, lugar e quem vai", f: () => (location.hash = "#/novo-encontro") },
     { ic: "users", t: "Grupo", d: "Crie um grupo para a sua turma", f: () => (location.hash = "#/criar-grupo") },
   ]),
   ...inicio.acoes,
+  ...v05.acoes,
 };
 document.addEventListener("click", (e) => {
   const bt = e.target.closest("a[data-trocar]");
@@ -188,12 +194,17 @@ async function iniciar() {
   await render();
   tirarSplash();
 }
-// tela de abertura (folha animada): fica pelo menos ~1,2 s para a animação aparecer e sai suave
+// tela de abertura (folha animada): fica pelo menos 2 s, mesmo se o app carregar rápido, e sai com fade
+const SPLASH_MIN = 2000;
 const _t0 = performance.now();
 function tirarSplash() {
   const sp = document.getElementById("splash"); if (!sp) return;
-  setTimeout(() => { sp.classList.add("sai"); setTimeout(() => sp.remove(), 500); }, Math.max(0, 1200 - (performance.now() - _t0)));
-  if (globalThis.Capacitor?.isNativePlatform?.()) import("@capacitor/splash-screen").then(({ SplashScreen }) => SplashScreen.hide()).catch(() => {});
+  const esperar = Math.max(0, SPLASH_MIN - (performance.now() - _t0));
+  setTimeout(() => {
+    sp.classList.add("sai");
+    setTimeout(() => sp.remove(), 500);
+    if (globalThis.Capacitor?.isNativePlatform?.()) import("@capacitor/splash-screen").then(({ SplashScreen }) => SplashScreen.hide()).catch(() => {});
+  }, esperar);
 }
 iniciar();
 
