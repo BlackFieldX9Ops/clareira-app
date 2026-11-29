@@ -2,5 +2,23 @@
   "appId": "br.clareira.app",
   "appName": "Clareira",
   "webDir": "dist",
-  "android": { "backgroundColor": "#0F1626" }
+  "android": {
+    "backgroundColor": "#1E6BFF"
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 4000,
+      "launchAutoHide": true,
+      "backgroundColor": "#1E6BFF",
+      "androidScaleType": "CENTER_CROP",
+      "showSpinner": false
+    },
+    "PushNotifications": {
+      "presentationOptions": [
+        "badge",
+        "sound",
+        "alert"
+      ]
+    }
+  }
 }
