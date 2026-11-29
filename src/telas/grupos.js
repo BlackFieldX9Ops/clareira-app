@@ -1,7 +1,7 @@
 // Grupos: meus, explorar, criar, página do grupo e membros.
 import { api } from "../api/index.js";
 import { $, icon, av, esc, toast, topo, vazio, linkify, folhaOpcoes } from "../ui.js";
-import { render } from "../main.js";
+import { render, trocar, voltar } from "../main.js";
 import { postHTML } from "./inicio.js";
 import { prepararFoto } from "../midia.js";
 
@@ -43,7 +43,7 @@ export function telaCriarGrupo() {
         const err = f.querySelector(".erro"), b = f.querySelector("button[type=submit]"); err.textContent = "";
         if (f.nome.value.trim().length < 2) { err.textContent = "Dê um nome ao grupo (pelo menos 2 letras)."; return; }
         b.classList.add("carregando");
-        try { const id = await api.criarGrupo({ nome: f.nome.value.trim(), descricao: f.descricao.value.trim(), privado: !!document.querySelector("[data-a=priv].on").dataset.v, capa }); toast("Grupo criado!"); location.replace(`#/grupo/${id}`); }
+        try { const id = await api.criarGrupo({ nome: f.nome.value.trim(), descricao: f.descricao.value.trim(), privado: !!document.querySelector("[data-a=priv].on").dataset.v, capa }); toast("Grupo criado!"); trocar(`#/grupo/${id}`); }
         catch (e) { err.textContent = e.message; b.classList.remove("carregando"); }
       },
     } };
@@ -70,7 +70,7 @@ export async function telaGrupo({ id }) {
         if (g.papel === "admin") return folhaOpcoes("Admin do grupo", [
           { ic: "edit", t: "Editar grupo", d: "Nome, descrição, capa e quem pode entrar", f: () => (location.hash = `#/grupo/${id}/editar`) },
           { ic: "users", t: "Membros e admins", d: "Adicionar, promover ou remover pessoas", f: () => (location.hash = `#/grupo/${id}/membros`) },
-          ...(g.dono !== api.eu().id ? [{ ic: "logout", t: "Sair do grupo", f: async () => { if (!confirm(`Sair de ${g.nome}?`)) return; await api.sairGrupo(id); toast("Você saiu do grupo"); location.hash = "#/grupos"; } }] : []),
+          ...(g.dono !== api.eu().id ? [{ ic: "logout", t: "Sair do grupo", f: async () => { if (!confirm(`Sair de ${g.nome}?`)) return; await api.sairGrupo(id); toast("Você saiu do grupo"); trocar("#/grupos"); } }] : []),
         ]);
         if (!confirm(`Sair de ${g.nome}?`)) return; await api.sairGrupo(id); toast("Você saiu do grupo"); location.hash = "#/grupos";
       },
@@ -91,8 +91,8 @@ export async function telaMembros({ id }, q = {}) {
       ${adm && m.id !== eu.id && m.id !== g.dono && !m.dono ? `<button class="ibtn liso" data-a="menuMembro" data-id="${m.id}" data-papel="${m.papel}" data-nome="${esc(m.nome)}" aria-label="Opções de ${esc(m.nome)}">${icon("more")}</button>` : ""}</div>`).join("")}</div>
     ${adm ? `<p class="dica pad" style="padding:8px 16px 24px">Admins podem adicionar e remover pessoas, promover outros admins, editar o grupo e apagar posts e comentários do grupo. O dono não pode ser removido.</p>` : ""}`,
     acoes: {
-      buscarAdd: (f) => { location.replace(`#/grupo/${id}/membros?q=${encodeURIComponent(f.q.value.trim())}`); },
-      addMembro: async (el) => { el.classList.add("carregando"); await api.adicionarMembro(id, el.dataset.id); toast("Pessoa adicionada ao grupo"); location.replace(`#/grupo/${id}/membros`); },
+      buscarAdd: (f) => { trocar(`#/grupo/${id}/membros?q=${encodeURIComponent(f.q.value.trim())}`); },
+      addMembro: async (el) => { el.classList.add("carregando"); await api.adicionarMembro(id, el.dataset.id); toast("Pessoa adicionada ao grupo"); trocar(`#/grupo/${id}/membros`); },
       menuMembro: (el) => {
         const u = el.dataset.id, nome = el.dataset.nome, admin = el.dataset.papel === "admin";
         folhaOpcoes(nome, [
@@ -122,7 +122,7 @@ export async function telaEditarGrupo({ id }) {
       priv: (el) => { privado = !!el.dataset.v; document.querySelectorAll("[data-a=priv]").forEach((b) => b.classList.toggle("on", b === el)); },
       salvarGrupo: async (f) => {
         const err = f.querySelector(".erro"), b = f.querySelector("button[type=submit]"); err.textContent = ""; b.classList.add("carregando");
-        try { await api.editarGrupo(id, { nome: f.nome.value.trim(), descricao: f.descricao.value.trim(), privado, capa }); toast("Grupo atualizado"); location.replace(`#/grupo/${id}`); }
+        try { await api.editarGrupo(id, { nome: f.nome.value.trim(), descricao: f.descricao.value.trim(), privado, capa }); toast("Grupo atualizado"); voltar(`#/grupo/${id}`); }
         catch (e) { err.textContent = e.message; b.classList.remove("carregando"); }
       },
     } };

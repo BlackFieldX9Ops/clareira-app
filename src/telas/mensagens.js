@@ -2,7 +2,7 @@
 import { api } from "../api/index.js";
 import { $, $$, icon, av, esc, tempo, hora, diaRotulo, linkify, midiaHTML, toast, topo, vazio, fmtDur, folhaOpcoes } from "../ui.js";
 import { denunciar, menuPerfil } from "./seguranca.js";
-import { render, atualizarBadges } from "../main.js";
+import { render, atualizarBadges, trocar } from "../main.js";
 import { prepararArquivo, criarGravador } from "../midia.js";
 
 let filtro = "todas";
@@ -32,8 +32,8 @@ export async function telaNovaConversa(_, q) {
     <div class="cartao">${pessoas.map((p) => `<button class="linha" style="width:100%;text-align:left" data-a="abrir" data-id="${p.id}">${av(p, 46)}<span class="meio"><b>${esc(p.nome)}</b><small>@${esc(p.usuario)}</small></span>${icon("send")}</button>`).join("") || `<p class="dica" style="padding:16px">${termo ? "Ninguém encontrado." : "Você ainda não segue ninguém. Busque pelo nome."}</p>`}</div>
     ${meus.length ? `<div class="sec"><h2>Chats de grupo</h2></div><div class="cartao">${meus.map((g) => `<button class="linha" style="width:100%;text-align:left" data-a="abrirGrupo" data-id="${g.id}">${av({ nome: g.nome, avatar_url: g.capa_url }, 46, "quad")}<span class="meio"><b>${esc(g.nome)}</b><small>Chat do grupo</small></span>${icon("chat")}</button>`).join("")}</div>` : ""}`,
     acoes: {
-      buscarPessoa: (f) => { location.hash = `#/nova-conversa?q=${encodeURIComponent(f.q.value.trim())}`; },
-      abrir: async (el) => { el.disabled = true; location.hash = `#/chat/${await api.abrirDireta(el.dataset.id)}`; },
+      buscarPessoa: (f) => { trocar(`#/nova-conversa?q=${encodeURIComponent(f.q.value.trim())}`); },
+      abrir: async (el) => { el.disabled = true; trocar(`#/chat/${await api.abrirDireta(el.dataset.id)}`); },
       abrirGrupo: async (el) => { const c = await api.conversaDoGrupo(el.dataset.id); if (c) location.hash = `#/chat/${c}`; },
     } };
 }

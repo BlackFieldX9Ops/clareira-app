@@ -1,7 +1,7 @@
 // Perfil (o seu e o dos outros), seguidores/seguindo e editar perfil.
 import { api } from "../api/index.js";
 import { $, icon, av, esc, toast, topo, vazio, linkify } from "../ui.js";
-import { render } from "../main.js";
+import { render, voltar } from "../main.js";
 import { prepararFoto } from "../midia.js";
 import { menuPerfil } from "./seguranca.js";
 
@@ -78,7 +78,7 @@ export async function telaEditar() {
       if (!f.nome.value.trim()) { err.textContent = "Digite seu nome."; return; }
       if (!/^[a-z0-9_.]{3,30}$/.test(usuario)) { err.textContent = "Usuário: use 3 a 30 letras minúsculas, números, ponto ou _."; return; }
       b.classList.add("carregando");
-      try { await api.atualizarPerfil({ nome: f.nome.value.trim(), usuario, bio: f.bio.value.trim(), avatar: novaFoto }); toast("Perfil atualizado"); location.hash = "#/perfil"; }
+      try { await api.atualizarPerfil({ nome: f.nome.value.trim(), usuario, bio: f.bio.value.trim(), avatar: novaFoto }); toast("Perfil atualizado"); voltar("#/perfil"); }
       catch (e) { err.textContent = e.message; b.classList.remove("carregando"); }
     } } };
 }

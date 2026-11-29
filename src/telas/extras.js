@@ -1,7 +1,7 @@
 // Buscar pessoas, notificações e ajustes (tema, conta, sair).
 import { api } from "../api/index.js";
 import { icon, av, esc, tempo, toast, topo, vazio } from "../ui.js";
-import { render, aplicarTema, atualizarBadges } from "../main.js";
+import { render, aplicarTema, atualizarBadges, trocar } from "../main.js";
 import { linhaPessoa, seguirLinha } from "./perfil.js";
 import { sair } from "./conta.js";
 
@@ -13,7 +13,7 @@ export async function telaBuscar(_, q) {
     <form class="pad" data-a="buscar" style="padding-bottom:10px"><input class="entrada" name="q" value="${esc(termo)}" placeholder="Nome ou @usuário" type="search" enterkeyhint="search" autofocus></form>
     <div class="sec"><h2>${termo ? "Resultados" : "Pessoas na Clareira"}</h2></div>
     <div class="cartao">${lista.map((p) => linhaPessoa(p, s.has(p.id), false)).join("") || `<p class="dica" style="padding:16px">${termo ? "Ninguém encontrado com esse nome." : "Você já segue todo mundo por aqui 🙂"}</p>`}</div>`,
-    acoes: { buscar: (f) => { location.hash = `#/buscar?q=${encodeURIComponent(f.q.value.trim())}`; }, seguirLinha } };
+    acoes: { buscar: (f) => { trocar(`#/buscar?q=${encodeURIComponent(f.q.value.trim())}`); }, seguirLinha } };
 }
 
 const TEXTO = { curtida: "curtiu seu post", comentario: "comentou no seu post", seguiu: "começou a seguir você", grupo: "entrou no seu grupo" };
@@ -41,7 +41,7 @@ export async function telaAjustes() {
     <div class="cartao"><a class="linha" href="#/bloqueados">${icon("ban")}<span class="meio"><b>Bloqueados e silenciados</b><small>Quem você bloqueou ou tirou do seu Início</small></span>${icon("back").replace("<svg", '<svg style="transform:rotate(180deg);width:18px;height:18px;color:var(--tinta-3)"')}</a>
       ${eu.moderador ? `<a class="linha" href="#/moderacao">${icon("shield")}<span class="meio"><b>Moderação</b><small>Analisar denúncias e ocultar conteúdo</small></span>${icon("back").replace("<svg", '<svg style="transform:rotate(180deg);width:18px;height:18px;color:var(--tinta-3)"')}</a>` : ""}</div>
     <div class="sec"><h2>Sobre</h2></div>
-    <div class="aviso">Clareira ${api.modo === "demo" ? "· <b>modo demonstração</b>: sem servidor conectado, tudo fica só neste aparelho." : "· conectado ao servidor."} Versão 0.2.</div>
+    <div class="aviso">Clareira ${api.modo === "demo" ? "· <b>modo demonstração</b>: sem servidor conectado, tudo fica só neste aparelho." : "· conectado ao servidor."} Versão 0.3.</div>
     <div class="pad" style="display:grid;gap:12px;padding-bottom:30px">
       <button class="btn suave bloco" data-a="sair">${icon("logout")}Sair da conta</button>
       ${api.modo === "demo" ? `<button class="btn perigo bloco" data-a="zerarDemo">${icon("trash")}Apagar dados da demonstração</button>` : ""}
