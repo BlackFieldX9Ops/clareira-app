@@ -15,6 +15,13 @@ const traduzErro = (e) => {
   if (/perfis_usuario_key|duplicate key.*usuario/i.test(m)) return "Esse nome de usuário já está em uso.";
   if (/usuario_check/i.test(m)) return "Usuário: use 3 a 30 letras minúsculas, números, ponto ou _.";
   if (/denuncias_denunciante_alvo/i.test(m)) return "Você já denunciou isso. Obrigado!";
+  if (/só recebe mensagens de quem ela segue/i.test(m)) return "Essa pessoa só recebe mensagens de quem ela segue.";
+  if (/perfis_privados_nascimento_check|nascimento/i.test(m)) return "Você precisa ter pelo menos 13 anos.";
+  if (/perfis_extra_check/i.test(m)) return "Confira: localização até 60 letras, site até 200 e WhatsApp só com números (DDD + número).";
+  if (/posts_extras_check/i.test(m)) return "No máximo 10 fotos por post.";
+  if (/encontros_check|encontros_titulo_check/i.test(m)) return "Confira o encontro: título de 3 a 80 letras, um lugar ou link, e o fim depois do começo.";
+  if (/revisoes_uma_aberta/i.test(m)) return "Você já tem um pedido de revisão aberto. Aguarde a resposta.";
+  if (/revisoes_texto_check/i.test(m)) return "Explique em 10 a 1000 letras.";
   if (/row-level security|permission denied/i.test(m)) return "Você não tem permissão para fazer isso.";
   if (/Failed to fetch|NetworkError/i.test(m)) return "Sem conexão com o servidor. Verifique sua internet.";
   return m || "Algo deu errado. Tente de novo.";
@@ -47,7 +54,9 @@ export function criarApiSupabase(url, chave) {
     return (id) => perfisCache.get(id) || { id, nome: "Alguém", usuario: "" };
   }
   const postDe = (r) => ({ id: r.id, autor: { id: r.autor, nome: r.autor_nome, usuario: r.autor_usuario, avatar_url: r.autor_avatar }, grupo: r.grupo_id ? { id: r.grupo_id, nome: r.grupo_nome } : null,
-    legenda: r.legenda, midia_tipo: r.midia_tipo, midia_url: pub("posts", r.midia_path), criado_em: r.criado_em, curtidas: Number(r.curtidas), comentarios: Number(r.comentarios), curti: r.curti, oculto: !!r.oculto });
+    legenda: r.legenda, midia_tipo: r.midia_tipo, midia_url: pub("posts", r.midia_path), criado_em: r.criado_em, curtidas: Number(r.curtidas), comentarios: Number(r.comentarios), curti: r.curti, oculto: !!r.oculto,
+    extras: (r.extras || []).map((x) => pub("posts", x)), salvei: !!r.salvei, lampejo: !!r.lampejo, reposts: Number(r.reposts || 0), repostei: !!r.repostei, marcados: r.marcados || [] });
+  const notaViva = (p) => (p?.nota && p.nota_em && Date.now() - new Date(p.nota_em) < 864e5 ? p.nota : "");
 
   const api = {
     modo: "supabase",
@@ -83,14 +92,32 @@ export function criarApiSupabase(url, chave) {
       const [bloqueei, silenciei] = p.id === uid() ? [false, false] : await Promise.all([
         sb.from("bloqueios").select("bloqueado").eq("bloqueador", uid()).eq("bloqueado", p.id).maybeSingle().then((r) => !!r.data),
         sb.from("silenciados").select("silenciado").eq("quem", uid()).eq("silenciado", p.id).maybeSingle().then((r) => !!r.data)]);
-      return { ...p, seguidores, seguindo, posts, sigo, meSegue, bloqueei, silenciei };
+      const eu = p.id === uid();
+      const [pedidoEnviado, pedidos] = await Promise.all([
+        eu || !p.privado || sigo ? false : sb.from("pedidos_seguir").select("alvo").eq("solicitante", uid()).eq("alvo", p.id).maybeSingle().then((r) => !!r.data),
+        eu ? sb.from("pedidos_seguir").select("*", { count: "exact", head: true }).eq("alvo", p.id).then((r) => r.count || 0) : 0]);
+      return { ...p, nota: notaViva(p), seguidores, seguindo, posts, sigo, meSegue, bloqueei, silenciei, pedidoEnviado, pedidos, podeVer: eu || !p.privado || sigo };
     },
-    async atualizarPerfil({ nome, usuario, bio, avatar }) {
+    async atualizarPerfil({ nome, usuario, bio, avatar, localizacao, site, whatsapp, privado, nascimento, genero }) {
       const mud = { nome, usuario, bio };
+      for (const [k, v] of Object.entries({ localizacao, site, whatsapp, privado })) if (v !== undefined) mud[k] = v;
+      if (nascimento !== undefined || genero !== undefined) ok(await sb.from("perfis_privados").upsert({ id: uid(), nascimento: nascimento || null, genero: genero || null, atualizado_em: new Date().toISOString() }));
       if (avatar) mud.avatar_url = pub("avatares", await subir("avatares", uid(), avatar));
       euCache = guardaPerfil(ok(await sb.from("perfis").update(mud).eq("id", uid()).select().single()));
       return euCache;
     },
+    async meusDados() { return ok(await sb.from("perfis_privados").select("*").eq("id", uid()).maybeSingle()) || { nascimento: null, genero: null, config: {} }; },
+    async salvarConfig(mudar) {
+      const atual = (await api.meusDados()).config || {}; const config = { ...atual, ...mudar, notif: { ...(atual.notif || {}), ...(mudar.notif || {}) } };
+      ok(await sb.from("perfis_privados").upsert({ id: uid(), config })); return config;
+    },
+    async definirNota(nota) { euCache = guardaPerfil(ok(await sb.from("perfis").update({ nota: (nota || "").trim().slice(0, 60) }).eq("id", uid()).select().single())); return euCache; },
+    notaViva,
+    async pedidosSeguir() { const rs = ok(await sb.from("pedidos_seguir").select("solicitante, criado_em").eq("alvo", uid()).order("criado_em", { ascending: false })); const get = await perfisPorId(rs.map((r) => r.solicitante)); return rs.map((r) => ({ ...get(r.solicitante), pedido_em: r.criado_em })); },
+    async responderPedido(id, aceitar) { ok(await sb.rpc("responder_pedido", { p_solicitante: id, p_aceitar: aceitar })); },
+    async cancelarPedido(id) { ok(await sb.from("pedidos_seguir").delete().eq("solicitante", uid()).eq("alvo", id)); },
+    async registrarVisita(id) { if (id && id !== uid()) await sb.from("perfil_visitas").upsert({ perfil_id: id, visitante: uid() }, { onConflict: "perfil_id,visitante,dia", ignoreDuplicates: true }); },
+    async painel() { const r = ok(await sb.rpc("painel"))?.[0] || {}; return { visitas: Number(r.visitas_30d || 0), visitantes: Number(r.visitantes_30d || 0), alcance: Number(r.alcance_30d || 0), curtidas: Number(r.curtidas_30d || 0) }; },
     async buscarPessoas(q) {
       q = q.trim().replace(/[%,()]/g, ""); if (!q) return [];
       return ok(await sb.from("perfis").select("*").or(`nome.ilike.%${q}%,usuario.ilike.%${q}%`).neq("id", uid()).limit(30)).map(guardaPerfil);
@@ -99,9 +126,20 @@ export function criarApiSupabase(url, chave) {
       const sigo = ok(await sb.from("seguidores").select("seguido").eq("seguidor", uid())).map((r) => r.seguido);
       let q = sb.from("perfis").select("*").neq("id", uid()).order("criado_em", { ascending: false }).limit(12);
       if (sigo.length) q = q.not("id", "in", `(${sigo.join(",")})`);
-      return ok(await q).map(guardaPerfil);
+      const lista = ok(await q).map(guardaPerfil);
+      const comum = new Map();
+      if (sigo.length && lista.length) ok(await sb.from("seguidores").select("seguidor, seguido").in("seguidor", sigo).in("seguido", lista.map((p) => p.id)).limit(500))
+        .forEach((r) => { if (!comum.has(r.seguido)) comum.set(r.seguido, []); comum.get(r.seguido).push(r.seguidor); });
+      const get = await perfisPorId([...comum.values()].flat());
+      return lista.map((p) => { const c = comum.get(p.id) || []; return { ...p, motivo: c.length ? (c.length === 1 ? `${get(c[0]).nome.split(" ")[0]} segue` : `${get(c[0]).nome.split(" ")[0]} e mais ${c.length - 1} em comum`) : "Sugestões para você" }; })
+        .sort((a, b) => (comum.get(b.id)?.length || 0) - (comum.get(a.id)?.length || 0));
     },
-    async seguir(id) { ok(await sb.from("seguidores").insert({ seguidor: uid(), seguido: id })); },
+    // conta privada: vira pedido; devolve "pedido" ou "seguindo"
+    async seguir(id) {
+      const alvo = perfisCache.get(id) || ok(await sb.from("perfis").select("*").eq("id", id).maybeSingle());
+      if (alvo?.privado) { const { error } = await sb.from("pedidos_seguir").insert({ solicitante: uid(), alvo: id }); if (error && error.code !== "23505") throw new Error(traduzErro(error)); return "pedido"; }
+      ok(await sb.from("seguidores").insert({ seguidor: uid(), seguido: id })); return "seguindo";
+    },
     async deixarDeSeguir(id) { ok(await sb.from("seguidores").delete().eq("seguidor", uid()).eq("seguido", id)); },
     async conexoes(id, tipo) {
       const [col, outra] = tipo === "seguidores" ? ["seguido", "seguidor"] : ["seguidor", "seguido"];
@@ -110,28 +148,36 @@ export function criarApiSupabase(url, chave) {
     },
 
     // ---------- posts ----------
-    async feed({ antes = null, autor = null, grupo = null } = {}) {
-      return ok(await sb.rpc("feed", { p_antes: antes, p_limite: 15, p_autor: autor, p_grupo: grupo })).map(postDe);
+    async feed({ antes = null, autor = null, grupo = null, salvos = false, repostou = null, marcado = null } = {}) {
+      return ok(await sb.rpc("feed", { p_antes: antes, p_limite: 15, p_autor: autor, p_grupo: grupo, p_salvos: salvos, p_repostou: repostou, p_marcado: marcado })).map(postDe);
     },
     async post(id) {
       const r = ok(await sb.from("posts").select("*, perfis!posts_autor_fkey(nome, usuario, avatar_url), grupos(nome)").eq("id", id).maybeSingle());
       if (!r) return null;
-      const [c1, c2, eu] = await Promise.all([
+      const [c1, c2, eu, sv] = await Promise.all([
         sb.from("curtidas").select("*", { count: "exact", head: true }).eq("post_id", id), sb.from("comentarios").select("*", { count: "exact", head: true }).eq("post_id", id),
-        sb.from("curtidas").select("post_id").eq("post_id", id).eq("usuario_id", uid()).maybeSingle()]);
-      return postDe({ ...r, autor_nome: r.perfis?.nome, autor_usuario: r.perfis?.usuario, autor_avatar: r.perfis?.avatar_url, grupo_nome: r.grupos?.nome, curtidas: c1.count || 0, comentarios: c2.count || 0, curti: !!eu.data });
+        sb.from("curtidas").select("post_id").eq("post_id", id).eq("usuario_id", uid()).maybeSingle(), sb.from("salvos").select("post_id").eq("post_id", id).eq("usuario_id", uid()).maybeSingle()]);
+      return postDe({ ...r, salvei: !!sv.data, autor_nome: r.perfis?.nome, autor_usuario: r.perfis?.usuario, autor_avatar: r.perfis?.avatar_url, grupo_nome: r.grupos?.nome, curtidas: c1.count || 0, comentarios: c2.count || 0, curti: !!eu.data });
     },
-    async criarPost({ legenda, blob, tipo, grupoId, lampejo = false, duracao = null }) {
+    async criarPost({ legenda, blob, tipo, grupoId, lampejo = false, duracao = null, extras = [], marcados = [] }) {
       if (lampejo && (tipo !== "video" || !blob)) throw new Error("O Lampejo precisa de um vídeo.");
+      if (extras.length > 9) throw new Error("No máximo 10 fotos por post.");
       const midia_path = blob ? await subir("posts", uid(), blob) : null;
       const linha = { autor: uid(), legenda: legenda || "", grupo_id: grupoId || null, midia_tipo: blob ? tipo : null, midia_path };
+      if (extras.length && tipo === "foto") linha.extras = await Promise.all(extras.map((b) => subir("posts", uid(), b)));
       if (lampejo) Object.assign(linha, { lampejo: true, duracao: duracao ? Math.min(60, Math.round(duracao * 10) / 10) : null });
-      return ok(await sb.from("posts").insert(linha).select("id").single()).id;
+      const novo = ok(await sb.from("posts").insert(linha).select("id").single()).id;
+      if (marcados.length) await sb.from("marcacoes").insert(marcados.map((u) => ({ post_id: novo, usuario_id: u })));
+      return novo;
+    },
+    async repostar(id, on) {
+      if (on) { const { error } = await sb.from("reposts").insert({ post_id: id, usuario_id: uid() }); if (error && error.code !== "23505") throw new Error(traduzErro(error)); }
+      else ok(await sb.from("reposts").delete().eq("post_id", id).eq("usuario_id", uid()));
     },
     async apagarPost(id) {
-      const r = ok(await sb.from("posts").select("midia_path, autor").eq("id", id).maybeSingle());
+      const r = ok(await sb.from("posts").select("midia_path, autor, extras").eq("id", id).maybeSingle());
       if (!ok(await sb.from("posts").delete().eq("id", id).select("id")).length) throw new Error("Você não pode apagar este post.");
-      if (r?.midia_path && r.autor === uid()) await sb.storage.from("posts").remove([r.midia_path]);
+      if (r?.midia_path && r.autor === uid()) await sb.storage.from("posts").remove([r.midia_path, ...(r.extras || [])]);
     },
     // ---------- Lampejos (vídeos curtos) ----------
     async lampejos({ antes = null, autor = null } = {}) {
@@ -237,9 +283,9 @@ export function criarApiSupabase(url, chave) {
 
     // ---------- notificações ----------
     async notificacoes() {
-      const rs = ok(await sb.from("notificacoes").select("*, posts(legenda, midia_tipo, midia_path), grupos(nome)").order("criado_em", { ascending: false }).limit(60));
+      const rs = ok(await sb.from("notificacoes").select("*, posts(legenda, midia_tipo, midia_path), grupos(nome), encontros(titulo)").order("criado_em", { ascending: false }).limit(60));
       const get = await perfisPorId(rs.map((r) => r.ator));
-      return rs.map((r) => ({ ...r, ator: get(r.ator), post: r.posts ? { legenda: r.posts.legenda, midia_tipo: r.posts.midia_tipo, midia_url: pub("posts", r.posts.midia_path) } : null, grupo: r.grupos }));
+      return rs.map((r) => ({ ...r, ator: get(r.ator), post: r.posts ? { legenda: r.posts.legenda, midia_tipo: r.posts.midia_tipo, midia_url: pub("posts", r.posts.midia_path) } : null, grupo: r.grupos, encontro: r.encontros }));
     },
     // ---------- segurança: denunciar, bloquear, silenciar ----------
     async denunciar({ tipo, id, motivo, detalhe = "" }) {
@@ -295,6 +341,96 @@ export function criarApiSupabase(url, chave) {
       const [n, cs] = await Promise.all([sb.from("notificacoes").select("*", { count: "exact", head: true }).eq("usuario_id", uid()).eq("lida", false), sb.rpc("minhas_conversas")]);
       return { notificacoes: n.count || 0, mensagens: (cs.data || []).reduce((s, c) => s + Number(c.nao_lidas || 0), 0) };
     },
+
+    // ---------- destaques ----------
+    async destaques(autor) {
+      const ds = ok(await sb.from("destaques").select("*, destaque_itens(id, midia_tipo, midia_path, legenda, criado_em)").eq("autor", autor).order("criado_em"));
+      return ds.map((d) => ({ id: d.id, titulo: d.titulo, autor, itens: (d.destaque_itens || []).sort((a, b) => (a.criado_em < b.criado_em ? -1 : 1)).map((i) => ({ ...i, midia_url: pub("posts", i.midia_path) })) })).filter((d) => d.itens.length);
+    },
+    async destacarClarao(clarao, destaque = null, titulo = null) { return ok(await sb.rpc("destacar_clarao", { p_clarao: clarao, p_destaque: destaque, p_titulo: titulo })); },
+    async apagarDestaque(id) { ok(await sb.from("destaques").delete().eq("id", id)); },
+    async renomearDestaque(id, titulo) { ok(await sb.from("destaques").update({ titulo }).eq("id", id)); },
+
+    // ---------- Encontros ----------
+    async encontros({ filtro = "proximos", grupo = null, cidade = null } = {}) {
+      return ok(await sb.rpc("encontros_lista", { p_filtro: filtro, p_grupo: grupo, p_cidade: cidade, p_limite: 40 })).map(encontroDe);
+    },
+    async encontro(id) {
+      const e = ok(await sb.from("encontros").select("*, grupos(nome)").eq("id", id).maybeSingle()); if (!e) return null;
+      const ps = ok(await sb.from("encontro_presencas").select("usuario_id, resposta").eq("encontro_id", id));
+      const get = await perfisPorId([e.autor, ...ps.map((x) => x.usuario_id)]);
+      return { ...encontroDe({ ...e, grupo_nome: e.grupos?.nome, vou: ps.filter((x) => x.resposta === "vou").length, talvez: ps.filter((x) => x.resposta === "talvez").length, minha: ps.find((x) => x.usuario_id === uid())?.resposta || null }),
+        autor: get(e.autor), pessoas: ps.map((x) => ({ ...get(x.usuario_id), resposta: x.resposta })), podeEditar: e.autor === uid() };
+    },
+    async criarEncontro({ titulo, descricao = "", inicio, fim = null, local = "", cidade = "", link = "", grupoId = null, capa = null }) {
+      const linha = { autor: uid(), titulo, descricao, inicio, fim: fim || null, local, cidade, link, grupo_id: grupoId || null };
+      if (capa) linha.capa_path = await subir("posts", uid(), capa);
+      const id = ok(await sb.from("encontros").insert(linha).select("id").single()).id;
+      await sb.from("encontro_presencas").insert({ encontro_id: id, usuario_id: uid(), resposta: "vou" });
+      return id;
+    },
+    async editarEncontro(id, mud) { if (!ok(await sb.from("encontros").update(mud).eq("id", id).select("id")).length) throw new Error("Só quem criou edita o encontro."); },
+    async apagarEncontro(id) { if (!ok(await sb.from("encontros").delete().eq("id", id).select("id")).length) throw new Error("Só quem criou apaga o encontro."); },
+    async responderEncontro(id, resposta) {
+      if (!resposta) ok(await sb.from("encontro_presencas").delete().eq("encontro_id", id).eq("usuario_id", uid()));
+      else { // só "resposta" pode ser alterada (grant por coluna), então: tenta mudar; se não existe, cria
+        const mud = ok(await sb.from("encontro_presencas").update({ resposta }).eq("encontro_id", id).eq("usuario_id", uid()).select("encontro_id"));
+        if (!mud.length) ok(await sb.from("encontro_presencas").insert({ encontro_id: id, usuario_id: uid(), resposta }));
+      }
+    },
+    async comentariosEncontro(id) { const rs = ok(await sb.from("encontro_comentarios").select("*").eq("encontro_id", id).order("criado_em").limit(300)); const get = await perfisPorId(rs.map((r) => r.autor)); return rs.map((r) => ({ ...r, autor: get(r.autor) })); },
+    async comentarEncontro(id, texto) { ok(await sb.from("encontro_comentarios").insert({ encontro_id: id, autor: uid(), texto })); },
+    async apagarComentarioEncontro(id) { ok(await sb.from("encontro_comentarios").delete().eq("id", id)); },
+    async lembrarEncontros() { try { return ok(await sb.rpc("lembrar_meus_encontros")); } catch { return 0; } },
+
+    // ---------- conta suspensa: pedido de revisão ----------
+    async minhaRevisao() { return ok(await sb.from("revisoes").select("*").eq("usuario_id", uid()).order("criado_em", { ascending: false }).limit(1).maybeSingle()); },
+    async pedirRevisao(texto) { ok(await sb.from("revisoes").insert({ texto })); },
+    async revisoes(aba = "abertas") {
+      let q = sb.from("revisoes").select("*").order("criado_em", { ascending: false }).limit(100); q = aba === "abertas" ? q.eq("status", "aberta") : q.neq("status", "aberta");
+      const rs = ok(await q); const get = await perfisPorId(rs.map((r) => r.usuario_id)); return rs.map((r) => ({ ...r, usuario: get(r.usuario_id) }));
+    },
+    async decidirRevisao(id, aceitar, resposta = "") { ok(await sb.rpc("decidir_revisao", { p_revisao: id, p_aceitar: aceitar, p_resposta: resposta })); },
+
+    // ---------- push ----------
+    async inscreverPush({ tipo, endpoint, p256dh = null, auth = null }) {
+      await sb.from("push_inscricoes").delete().eq("endpoint", endpoint);
+      ok(await sb.from("push_inscricoes").insert({ usuario_id: uid(), tipo, endpoint, p256dh, auth }));
+    },
+    async desinscreverPush(endpoint) { await sb.from("push_inscricoes").delete().eq("endpoint", endpoint); },
+
+    // ---------- entrar com Google ----------
+    async googleDisponivel() {
+      try { const r = await fetch(`${url}/auth/v1/settings`, { headers: { apikey: chave } }); return !!(await r.json())?.external?.google; } catch { return false; }
+    },
+    async entrarComGoogle() {
+      const nativo = globalThis.Capacitor?.isNativePlatform?.();
+      const { data, error } = await sb.auth.signInWithOAuth({ provider: "google", options: { redirectTo: nativo ? "br.clareira.app://entrar" : voltarPara(), skipBrowserRedirect: !!nativo } });
+      if (error) throw new Error(traduzErro(error));
+      if (nativo && data?.url) { const { Browser } = await import("@capacitor/browser").catch(() => ({})); if (Browser) await Browser.open({ url: data.url }); else location.href = data.url; }
+    },
+    async concluirLoginNativo(link) {
+      // br.clareira.app://entrar#access_token=...&refresh_token=...  (ou ?code=... no fluxo PKCE)
+      const u = new URL(link.replace("#", "?")); const code = u.searchParams.get("code");
+      if (code) ok(await sb.auth.exchangeCodeForSession(code));
+      else if (u.searchParams.get("access_token")) ok(await sb.auth.setSession({ access_token: u.searchParams.get("access_token"), refresh_token: u.searchParams.get("refresh_token") }));
+      euCache = null; return api.sessao();
+    },
+
+    // ---------- excluir conta ----------
+    async excluirConta() {
+      // apaga os arquivos do Storage que são da pessoa e depois a conta (o banco apaga tudo em cascata)
+      for (const b of ["posts", "avatares"]) {
+        const { data } = await sb.storage.from(b).list(uid(), { limit: 1000 });
+        if (data?.length) await sb.storage.from(b).remove(data.map((f) => `${uid()}/${f.name}`));
+      }
+      ok(await sb.rpc("excluir_minha_conta")); await sb.auth.signOut(); euCache = null; perfisCache.clear();
+    },
   };
+  function encontroDe(r) {
+    return { id: r.id, titulo: r.titulo, descricao: r.descricao, capa_url: pub("posts", r.capa_path), inicio: r.inicio, fim: r.fim, local: r.local, cidade: r.cidade, link: r.link, cancelado: !!r.cancelado,
+      grupo: r.grupo_id ? { id: r.grupo_id, nome: r.grupo_nome } : null, vou: Number(r.vou || 0), talvez: Number(r.talvez || 0), minha: r.minha || null,
+      autor: { id: r.autor, nome: r.autor_nome, usuario: r.autor_usuario, avatar_url: r.autor_avatar } };
+  }
   return api;
 }
