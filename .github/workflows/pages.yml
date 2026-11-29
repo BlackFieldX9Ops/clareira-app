@@ -4,9 +4,8 @@
 # Também dá para rodar à mão em Actions → "Publicar no GitHub Pages" → Run workflow.
 name: Publicar no GitHub Pages
 
+# TEMPORÁRIO durante o envio da v0.5 em partes: sem publicar a cada parte
 on:
-  push:
-    branches: [main]
   workflow_dispatch:
 
 permissions:
