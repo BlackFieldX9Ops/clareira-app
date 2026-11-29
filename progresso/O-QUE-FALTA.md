@@ -1,6 +1,6 @@
 # Clareira: o que já foi feito e o que falta
 
-*Atualizado em 29/11/2026, 05:25 (horário de Brasília). Este arquivo é atualizado a cada etapa.*
+*Atualizado em 29/11/2026, 05:40 (horário de Brasília). Este arquivo é atualizado a cada etapa.*
 
 App no ar: https://blackfieldx9ops.github.io/clareira-app/ · Repositório: https://github.com/BlackFieldX9Ops/clareira-app
 
@@ -54,42 +54,44 @@ App no ar: https://blackfieldx9ops.github.io/clareira-app/ · Repositório: http
 
 ---
 
-## 🔧 Em andamento (v0.5)
+## 🔧 Em andamento (v0.5): pronto no computador, falta publicar
 
-**Estrutura** (banco, dados e telas novas):
+**Estrutura**:
 - **Comunidades por cidade**:
   - cidade escolhida no cadastro e em Editar perfil, a partir da lista do IBGE com os 5.571 municípios;
-  - aba **Minha cidade** com **Minha cidade · Região · Brasil**, lembrada por pessoa;
-  - posts e Encontros marcados com cidade, ou com a opção "não marcar cidade".
-- **Enquetes** em posts e grupos:
-  - 2 a 4 opções, com duração;
-  - 1 voto por pessoa;
-  - barras de resultado.
-- **Áudio que vira texto** ("Ver texto").
-- **Selo de verificado**: só a moderação dá.
-- **Banco (migração 6)**: pronto, com 218 testes de segurança passando. **Já está no GitHub** (`supabase/setup-completo.sql`, 29/11). O app de hoje (v0.4) foi testado contra esse banco novo e continua funcionando, então é seguro rodar antes do app novo.
-- **Telas**: em construção, já compilando na demonstração. Feito até agora:
-  - escolher cidade no cadastro, no Editar perfil, nos posts e nos Encontros;
-  - aba Minha cidade no Início;
-  - enquete no post;
-  - selo de verificado (nos posts, no perfil, nas listas, no chat e nos Encontros), e "Dar selo" na moderação;
-  - "Ver texto" nos áudios.
-  - Falta: testes do app e prints.
-- **Sobre o áudio que vira texto**:
+  - aba **Minha cidade** no Início com **Minha cidade · Região · Brasil**, lembrada por pessoa (a Região é a "região imediata" do IBGE);
+  - posts e Encontros marcados com cidade (vem a sua; dá para escolher "não marcar cidade");
+  - respeita conta privada, bloqueio, silenciados, posts ocultos e contas suspensas.
+- **Enquetes** em posts e grupos: 2 a 4 opções, de 1 hora a 7 dias, 1 voto por pessoa, voto secreto, barras de resultado depois do voto.
+- **Áudio que vira texto** ("Ver texto") nos posts de áudio e nas mensagens de voz.
+- **Selo de verificado**: só a moderação dá ou tira (menu ⋯ do perfil). Aparece nos posts, comentários, perfil, listas de pessoas, conversa, Encontros e Lampejos.
+- **Banco**:
+  - migração 6 (cidades, enquetes, texto do áudio, selo): **já rodada no banco ao vivo** (conferido só lendo: 5.571 cidades);
+  - migração 7 (nome da música dos Clarões em coluna própria): **no GitHub, falta rodar** (veja abaixo).
+- **Testes** (29/11, todos passando):
+  - segurança do banco (todas as migrações, incluindo a 6 e a 7);
+  - demonstração: app geral 124, v0.4 35, visual 25, v0.5 39, áudio 10;
+  - Supabase local (no computador, nunca no banco de verdade): app geral 124, v0.4 35, v0.5 38;
+  - Edge Functions: 6.
+- **Sobre o áudio que vira texto (o que funciona de verdade)**:
   - O navegador escreve o texto **enquanto você grava**. Funciona no Chrome e no Edge do computador.
   - No Chrome do Android pode falhar, porque o microfone fica ocupado com a gravação.
   - **No APK não funciona**: o WebView do Android não tem reconhecimento de voz.
-  - Áudio já gravado ou enviado como arquivo não vira texto no navegador.
-  - Para isso vai existir a opção de servidor (em construção): a Edge Function `transcrever`, desligada por padrão, que precisa de um serviço compatível com Whisper.
+  - Áudio enviado como arquivo não vira texto no navegador.
+  - Opção de servidor: a Edge Function `transcrever` (pronta, **desligada**). Para ligar, precisa de um serviço compatível com Whisper (por exemplo, um servidor seu com faster-whisper, que é grátis) e publicar o app com `VITE_TRANSCRICAO=1`.
 
-**Visual**:
-- Música e figurinhas nos Clarões.
-- Acabamento dos Ajustes.
+**Visual** (já juntado com a estrutura):
+- Música do celular (trecho de 15 s) e figurinhas arrastáveis nos Clarões.
+- Ajustes agrupados, com busca e sem animação ao tocar.
+- Abertura de 2 segundos.
+
+**Falta**: rodar a migração 7, publicar o app (um só deploy) e gerar o APK 0.5.
 
 ---
 
 ## ⏳ Esperando o Carlos (passo a passo em `docs/GUIA-CONFIGURAR-PELO-CELULAR.md`)
-1. **Agora**: rodar o **`supabase/setup-completo.sql`** novo (v0.5, migração 6) no SQL Editor. Ele tem 325 KB porque inclui as 5.571 cidades. Se o editor reclamar do tamanho, dá para colar só a migração 6 (`supabase/migrations/20261129000006_cidades_enquetes.sql`, 228 KB).
+1. **Agora**: rodar a **migração 7** no SQL Editor. É pequena (3 KB): cole o arquivo `supabase/v05-em-partes/parte-6-musica-claroes.sql` (ou `supabase/migrations/20261129000007_musica_claroes.sql`, que é igual). A migração 6 já está rodada.
+   - Se um dia precisar montar o banco do zero pelo celular e o `setup-completo.sql` (327 KB) não couber, use as partes de `supabase/v05-em-partes/` (veja o `LEIA-ME.md` de lá).
 2. **Entrar com Google**: Google Cloud + Supabase.
 3. **Push**:
    - chaves VAPID;
@@ -114,6 +116,7 @@ App no ar: https://blackfieldx9ops.github.io/clareira-app/ · Repositório: http
 
 ## ▶️ Como retomar (para quem continuar o trabalho)
 - **Código**: `/workspace/clareira/app` (branch `main`), remoto `BlackFieldX9Ops/clareira-app`.
+  - A build `--mode demo` é sempre demonstração, mesmo se o ambiente tiver as variáveis do Supabase.
   - O segundo executor (visual) trabalha em `/workspace/clareira/app-visual`, branch `visual`.
 - **Anotações**: `/workspace/clareira/notas/v04-progresso.md`.
 - **Prints e APKs**: `/workspace/clareira/prints-v04/` e `/workspace/clareira/apk/`.
@@ -123,12 +126,14 @@ App no ar: https://blackfieldx9ops.github.io/clareira-app/ · Repositório: http
     - `node ferramentas/testar-app.mjs http://127.0.0.1:4173/`
     - `node ferramentas/testar-v04.mjs http://127.0.0.1:4173/`
     - `node ferramentas/testar-audio.mjs`
+    - `node ferramentas/testar-visual.mjs http://127.0.0.1:4173/` e `node ferramentas/testar-v05.mjs http://127.0.0.1:4173/`
   - Supabase local: `npm run teste:e2e`. Build com `VITE_SUPABASE_URL=http://127.0.0.1:54321` e depois os testes com `--separar`.
   - Edge Functions: `deno test -A --config supabase/functions/deno.json supabase/functions/testes/`.
   - **Nunca** rodar testes contra o Supabase de verdade: eles criam contas. Os testes se recusam a rodar contra `*.supabase.co`.
 - **Regra do banco**:
   - toda mudança vira uma migração nova e idempotente em `supabase/migrations/`;
   - depois, `npm run banco:setup` regenera o `setup-completo.sql`;
+  - e `node ferramentas/gerar-sql-partes.mjs` regenera as partes de `supabase/v05-em-partes/` (plano B para o celular);
   - o SQL é **publicado sozinho e antes** do app;
   - o Carlos roda no SQL Editor;
   - o app só vai ao ar depois que o banco ao vivo tem as tabelas novas. Isso é conferido só lendo, sem criar dados.
