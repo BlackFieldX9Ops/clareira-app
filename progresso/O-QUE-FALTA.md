@@ -1,6 +1,6 @@
 # Clareira: o que já foi feito e o que falta
 
-*Atualizado em 29/11/2026, 05:20 (horário de Brasília). Este arquivo é atualizado a cada etapa.*
+*Atualizado em 29/11/2026, 05:25 (horário de Brasília). Este arquivo é atualizado a cada etapa.*
 
 App no ar: https://blackfieldx9ops.github.io/clareira-app/ · Repositório: https://github.com/BlackFieldX9Ops/clareira-app
 
@@ -67,7 +67,20 @@ App no ar: https://blackfieldx9ops.github.io/clareira-app/ · Repositório: http
   - barras de resultado.
 - **Áudio que vira texto** ("Ver texto").
 - **Selo de verificado**: só a moderação dá.
-- Banco (migração 6) e testes de segurança: **prontos e passando**. Falta: telas, testes do app e publicar.
+- **Banco (migração 6)**: pronto, com 218 testes de segurança passando. **Já está no GitHub** (`supabase/setup-completo.sql`, 29/11). O app de hoje (v0.4) foi testado contra esse banco novo e continua funcionando, então é seguro rodar antes do app novo.
+- **Telas**: em construção, já compilando na demonstração. Feito até agora:
+  - escolher cidade no cadastro, no Editar perfil, nos posts e nos Encontros;
+  - aba Minha cidade no Início;
+  - enquete no post;
+  - selo de verificado (nos posts, no perfil, nas listas, no chat e nos Encontros), e "Dar selo" na moderação;
+  - "Ver texto" nos áudios.
+  - Falta: testes do app e prints.
+- **Sobre o áudio que vira texto**:
+  - O navegador escreve o texto **enquanto você grava**. Funciona no Chrome e no Edge do computador.
+  - No Chrome do Android pode falhar, porque o microfone fica ocupado com a gravação.
+  - **No APK não funciona**: o WebView do Android não tem reconhecimento de voz.
+  - Áudio já gravado ou enviado como arquivo não vira texto no navegador.
+  - Para isso vai existir a opção de servidor (em construção): a Edge Function `transcrever`, desligada por padrão, que precisa de um serviço compatível com Whisper.
 
 **Visual**:
 - Música e figurinhas nos Clarões.
@@ -76,7 +89,7 @@ App no ar: https://blackfieldx9ops.github.io/clareira-app/ · Repositório: http
 ---
 
 ## ⏳ Esperando o Carlos (passo a passo em `docs/GUIA-CONFIGURAR-PELO-CELULAR.md`)
-1. Rodar o **`supabase/setup-completo.sql`** novo no SQL Editor quando eu avisar (v0.5).
+1. **Agora**: rodar o **`supabase/setup-completo.sql`** novo (v0.5, migração 6) no SQL Editor. Ele tem 325 KB porque inclui as 5.571 cidades. Se o editor reclamar do tamanho, dá para colar só a migração 6 (`supabase/migrations/20261129000006_cidades_enquetes.sql`, 228 KB).
 2. **Entrar com Google**: Google Cloud + Supabase.
 3. **Push**:
    - chaves VAPID;
