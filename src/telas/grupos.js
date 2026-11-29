@@ -1,5 +1,6 @@
 // Grupos: meus, explorar, criar, página do grupo e membros.
 import { api } from "../api/index.js";
+import { cartaoEncontro } from "./encontros.js";
 import { $, icon, av, esc, toast, topo, vazio, linkify, folhaOpcoes } from "../ui.js";
 import { render, trocar, voltar } from "../main.js";
 import { postHTML } from "./inicio.js";
@@ -10,13 +11,14 @@ const cartaoGrupo = (g, botao = "") => `<div class="linha"><a href="#/grupo/${g.
 
 let busca = "";
 export async function telaGrupos() {
-  const [meus, outros] = await Promise.all([api.meusGrupos(), api.explorarGrupos(busca)]);
-  return { nav: "grupos", html: `<header class="topo"><h1>Grupos</h1><a class="btn sm" href="#/criar-grupo">${icon("plus")}Criar</a></header>
-    <div class="sec"><h2>Meus grupos</h2></div>
-    ${meus.length ? `<div class="cartao">${meus.map((g) => cartaoGrupo(g)).join("")}</div>` : `<p class="dica pad">Você ainda não está em nenhum grupo. Crie um para a sua turma ou entre num aberto abaixo.</p>`}
+  const [meus, outros, encs] = await Promise.all([api.meusGrupos(), api.explorarGrupos(busca), api.encontros({ filtro: "proximos" }).catch(() => [])]);
+  return { nav: "grupos", html: `<header class="topo"><h1>Grupos</h1><span class="cresce"></span><a class="btn sm" href="#/criar-grupo">${icon("plus")}Criar</a></header>
+    <a class="pf-painel enc-atalho" href="#/encontros">${icon("calendario")}<span><b>Encontros</b><small>${encs.length ? `${encs.length} ${encs.length === 1 ? "encontro marcado" : "encontros marcados"} · próximo: ${esc(encs[0].titulo)}` : "Agenda de eventos: piqueniques, trilhas, saraus…"}</small></span>${icon("chevright")}</a>
     <div class="sec"><h2>Explorar grupos abertos</h2></div>
     <form class="pad" data-a="buscarGrupo" style="padding-bottom:10px"><input class="entrada" name="q" value="${esc(busca)}" placeholder="Buscar grupos pelo nome" type="search" enterkeyhint="search"></form>
-    ${outros.length ? `<div class="cartao">${outros.map((g) => cartaoGrupo(g, `<button class="btn sm" data-a="entrarGrupo" data-id="${g.id}">Entrar</button>`)).join("")}</div>` : `<p class="dica pad">${busca ? "Nenhum grupo com esse nome." : "Nenhum outro grupo aberto por enquanto."}</p>`}`,
+    ${outros.length ? `<div class="cartao">${outros.map((g) => cartaoGrupo(g, `<button class="btn sm" data-a="entrarGrupo" data-id="${g.id}">Entrar</button>`)).join("")}</div>` : `<p class="dica pad">${busca ? "Nenhum grupo com esse nome." : "Nenhum outro grupo aberto por enquanto."}</p>`}
+    <div class="sec"><h2>Meus grupos</h2></div>
+    ${meus.length ? `<div class="cartao">${meus.map((g) => cartaoGrupo(g)).join("")}</div>` : `<p class="dica pad">Você ainda não está em nenhum grupo. Crie um para a sua turma ou entre num aberto acima.</p>`}`,
     acoes: {
       buscarGrupo: (f) => { busca = f.q.value.trim(); render(); },
       entrarGrupo: async (el) => { el.classList.add("carregando"); await api.entrarGrupo(el.dataset.id); toast("Você entrou no grupo"); location.hash = `#/grupo/${el.dataset.id}`; },
@@ -52,7 +54,7 @@ export function telaCriarGrupo() {
 export async function telaGrupo({ id }) {
   const g = await api.grupo(id);
   if (!g) return { html: `${topo("Grupo", { voltar: "#/grupos" })}${vazio("lock", "Grupo indisponível", "Ele não existe ou é fechado.")}` };
-  const posts = g.sou_membro || !g.privado ? await api.feed({ grupo: id }) : [];
+  const [posts, encs] = g.sou_membro || !g.privado ? await Promise.all([api.feed({ grupo: id }), api.encontros({ filtro: "grupo", grupo: id }).catch(() => [])]) : [[], []];
   return { nav: "grupos", html: `<div class="capa">${g.capa_url ? `<img src="${esc(g.capa_url)}" alt="">` : ""}
       <a class="ibtn" href="#/grupos" data-voltar aria-label="Voltar" style="position:absolute;top:max(12px,env(safe-area-inset-top));left:12px">${icon("back")}</a></div>
     <section class="grupo-info"><span class="tag">${icon(g.privado ? "lock" : "globe")} ${g.privado ? "Grupo fechado" : "Grupo aberto"}</span><h2>${esc(g.nome)}</h2>
@@ -61,6 +63,8 @@ export async function telaGrupo({ id }) {
       <div class="acoes">${g.sou_membro ? `<a class="btn" href="#/postar?tipo=foto&grupo=${id}">${icon("plus")}Postar</a><button class="btn suave" data-a="chatGrupo">${icon("chat")}Chat do grupo</button>
           <button class="btn suave sm" data-a="sairGrupo" style="min-height:46px">${g.papel === "admin" ? "Admin" : "Sair"}</button>`
         : `<button class="btn" data-a="entrar">${icon("userplus")}Entrar no grupo</button>`}</div></section>
+    ${encs.length || g.sou_membro ? `<div class="sec sec-linha"><h2>Encontros do grupo</h2>${g.sou_membro ? `<a href="#/novo-encontro?grupo=${id}">+ Criar</a>` : ""}</div>
+      ${encs.length ? `<div class="enc-lista">${encs.map(cartaoEncontro).join("")}</div>` : `<p class="dica pad">Nenhum encontro marcado. Que tal combinar um?</p>`}` : ""}
     <div class="sec"><h2>Posts do grupo</h2></div>
     ${posts.map((p) => postHTML(p, { adm: g.papel === "admin" })).join("") || vazio("image", "Nenhum post ainda", g.sou_membro ? "Comece a conversa: poste uma foto, vídeo ou áudio." : "Entre no grupo para participar.")}`,
     acoes: {
