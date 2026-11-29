@@ -1,6 +1,6 @@
 // Grupos: meus, explorar, criar, página do grupo e membros.
 import { api } from "../api/index.js";
-import { $, icon, av, esc, toast, topo, vazio, linkify } from "../ui.js";
+import { $, icon, av, esc, toast, topo, vazio, linkify, folhaOpcoes } from "../ui.js";
 import { render } from "../main.js";
 import { postHTML } from "./inicio.js";
 import { prepararFoto } from "../midia.js";
@@ -62,20 +62,68 @@ export async function telaGrupo({ id }) {
           <button class="btn suave sm" data-a="sairGrupo" style="min-height:46px">${g.papel === "admin" ? "Admin" : "Sair"}</button>`
         : `<button class="btn" data-a="entrar">${icon("userplus")}Entrar no grupo</button>`}</div></section>
     <div class="sec"><h2>Posts do grupo</h2></div>
-    ${posts.map((p) => postHTML(p)).join("") || vazio("image", "Nenhum post ainda", g.sou_membro ? "Comece a conversa: poste uma foto, vídeo ou áudio." : "Entre no grupo para participar.")}`,
+    ${posts.map((p) => postHTML(p, { adm: g.papel === "admin" })).join("") || vazio("image", "Nenhum post ainda", g.sou_membro ? "Comece a conversa: poste uma foto, vídeo ou áudio." : "Entre no grupo para participar.")}`,
     acoes: {
       entrar: async (el) => { el.classList.add("carregando"); await api.entrarGrupo(id); toast("Você entrou no grupo"); render(); },
       chatGrupo: async () => { const c = await api.conversaDoGrupo(id); if (c) location.hash = `#/chat/${c}`; },
       sairGrupo: async () => {
-        if (g.papel === "admin") { toast("Ferramentas de admin (convidar, remover, editar) chegam na próxima versão."); return; }
+        if (g.papel === "admin") return folhaOpcoes("Admin do grupo", [
+          { ic: "edit", t: "Editar grupo", d: "Nome, descrição, capa e quem pode entrar", f: () => (location.hash = `#/grupo/${id}/editar`) },
+          { ic: "users", t: "Membros e admins", d: "Adicionar, promover ou remover pessoas", f: () => (location.hash = `#/grupo/${id}/membros`) },
+          ...(g.dono !== api.eu().id ? [{ ic: "logout", t: "Sair do grupo", f: async () => { if (!confirm(`Sair de ${g.nome}?`)) return; await api.sairGrupo(id); toast("Você saiu do grupo"); location.hash = "#/grupos"; } }] : []),
+        ]);
         if (!confirm(`Sair de ${g.nome}?`)) return; await api.sairGrupo(id); toast("Você saiu do grupo"); location.hash = "#/grupos";
       },
     } };
 }
 
-export async function telaMembros({ id }) {
+export async function telaMembros({ id }, q = {}) {
   const [g, ms] = await Promise.all([api.grupo(id), api.membrosGrupo(id)]);
   if (!g) return { redirecionar: "#/grupos" };
-  return { nav: "grupos", html: `${topo(`Membros · ${g.nome}`, { voltar: `#/grupo/${id}` })}
-    <div class="cartao">${ms.map((m) => `<a class="linha" href="#/perfil/${esc(m.usuario || m.id)}">${av(m, 44)}<span class="meio"><b>${esc(m.nome)}</b><small>@${esc(m.usuario)}</small></span>${m.papel === "admin" ? `<span class="tag">admin</span>` : ""}</a>`).join("")}</div>` };
+  const eu = api.eu(), adm = g.papel === "admin"; const ids = new Set(ms.map((m) => m.id));
+  const achados = adm && q.q ? (await api.buscarPessoas(q.q)).filter((p) => !ids.has(p.id)) : [];
+  return { nav: "grupos", semBarra: true, html: `${topo(`Membros · ${g.nome}`, { voltar: `#/grupo/${id}` })}
+    ${adm ? `<form class="pad" data-a="buscarAdd" style="padding-bottom:10px"><input class="entrada" name="q" value="${esc(q.q || "")}" placeholder="Adicionar pessoa: buscar nome ou @" type="search" enterkeyhint="search" aria-label="Buscar pessoa para adicionar"></form>
+      ${achados.length ? `<div class="cartao">${achados.map((p) => `<div class="linha">${av(p, 40)}<span class="meio"><b>${esc(p.nome)}</b><small>@${esc(p.usuario)}</small></span><button class="btn sm" data-a="addMembro" data-id="${p.id}">Adicionar</button></div>`).join("")}</div>` : q.q ? `<p class="dica pad">Ninguém novo com esse nome.</p>` : ""}` : ""}
+    <div class="sec"><h2>${ms.length} ${ms.length === 1 ? "membro" : "membros"}</h2></div>
+    <div class="cartao">${ms.map((m) => `<div class="linha" data-membro="${m.id}"><a href="#/perfil/${esc(m.usuario || m.id)}">${av(m, 44)}</a><a class="meio" href="#/perfil/${esc(m.usuario || m.id)}"><b>${esc(m.nome)}</b><small>@${esc(m.usuario)}</small></a>
+      ${m.id === g.dono || m.dono ? `<span class="tag">${icon("crown")}dono</span>` : m.papel === "admin" ? `<span class="tag">admin</span>` : ""}
+      ${adm && m.id !== eu.id && m.id !== g.dono && !m.dono ? `<button class="ibtn liso" data-a="menuMembro" data-id="${m.id}" data-papel="${m.papel}" data-nome="${esc(m.nome)}" aria-label="Opções de ${esc(m.nome)}">${icon("more")}</button>` : ""}</div>`).join("")}</div>
+    ${adm ? `<p class="dica pad" style="padding:8px 16px 24px">Admins podem adicionar e remover pessoas, promover outros admins, editar o grupo e apagar posts e comentários do grupo. O dono não pode ser removido.</p>` : ""}`,
+    acoes: {
+      buscarAdd: (f) => { location.replace(`#/grupo/${id}/membros?q=${encodeURIComponent(f.q.value.trim())}`); },
+      addMembro: async (el) => { el.classList.add("carregando"); await api.adicionarMembro(id, el.dataset.id); toast("Pessoa adicionada ao grupo"); location.replace(`#/grupo/${id}/membros`); },
+      menuMembro: (el) => {
+        const u = el.dataset.id, nome = el.dataset.nome, admin = el.dataset.papel === "admin";
+        folhaOpcoes(nome, [
+          admin ? { ic: "user", t: "Tirar de admin", d: "Continua no grupo como membro", f: async () => { await api.definirPapel(id, u, "membro"); toast(`${nome} agora é membro`); render(); } }
+            : { ic: "crown", t: "Tornar admin", d: "Pode gerenciar o grupo com você", f: async () => { await api.definirPapel(id, u, "admin"); toast(`${nome} agora é admin`); render(); } },
+          { ic: "trash", t: "Remover do grupo", d: "Sai do grupo e do chat do grupo", f: async () => { if (!confirm(`Remover ${nome} do grupo?`)) return; await api.removerMembro(id, u); toast(`${nome} foi removido(a)`); render(); } },
+        ]);
+      },
+    } };
+}
+
+export async function telaEditarGrupo({ id }) {
+  const g = await api.grupo(id); if (!g || g.papel !== "admin") return { redirecionar: `#/grupo/${id}` };
+  let capa = null, privado = !!g.privado;
+  return { nav: "grupos", semBarra: true, html: `${topo("Editar grupo", { voltar: `#/grupo/${id}` })}
+    <form class="form" data-a="salvarGrupo">
+      <label class="capa" for="capaArq" style="border-radius:22px;cursor:pointer;display:grid;place-items:center;color:#fff;font-weight:700" id="capaPrev">${g.capa_url ? `<img src="${esc(g.capa_url)}" alt="Capa">` : icon("camera")}<span style="position:absolute;bottom:12px">Trocar capa</span></label>
+      <input id="capaArq" type="file" accept="image/*" hidden>
+      <label class="campo"><span>Nome do grupo</span><input class="entrada" name="nome" maxlength="60" required value="${esc(g.nome)}"></label>
+      <label class="campo"><span>Descrição</span><textarea class="entrada" name="descricao" maxlength="300">${esc(g.descricao || "")}</textarea></label>
+      <div class="campo"><span>Quem pode entrar</span><div class="seg"><button type="button" class="${privado ? "" : "on"}" data-a="priv" data-v="">${icon("globe")} Aberto</button><button type="button" class="${privado ? "on" : ""}" data-a="priv" data-v="1">${icon("lock")} Fechado</button></div></div>
+      <p class="erro" role="alert"></p>
+      <button class="btn bloco" type="submit">Salvar</button>
+    </form>`,
+    depois: (t) => { $("#capaArq", t).addEventListener("change", async (e) => { const f = e.target.files[0]; if (!f) return; capa = await prepararFoto(f, 1400); $("#capaPrev", t).innerHTML = `<img src="${URL.createObjectURL(capa)}" alt="Capa">`; }); },
+    acoes: {
+      priv: (el) => { privado = !!el.dataset.v; document.querySelectorAll("[data-a=priv]").forEach((b) => b.classList.toggle("on", b === el)); },
+      salvarGrupo: async (f) => {
+        const err = f.querySelector(".erro"), b = f.querySelector("button[type=submit]"); err.textContent = ""; b.classList.add("carregando");
+        try { await api.editarGrupo(id, { nome: f.nome.value.trim(), descricao: f.descricao.value.trim(), privado, capa }); toast("Grupo atualizado"); location.replace(`#/grupo/${id}`); }
+        catch (e) { err.textContent = e.message; b.classList.remove("carregando"); }
+      },
+    } };
 }

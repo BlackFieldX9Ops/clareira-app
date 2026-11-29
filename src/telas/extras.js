@@ -37,8 +37,11 @@ export async function telaAjustes() {
     <div class="sec"><h2>Conta</h2></div>
     <div class="cartao"><div class="linha">${icon("user")}<span class="meio"><b>${esc(eu.nome)}</b><small>@${esc(eu.usuario)}</small></span><a class="btn sm suave" href="#/editar-perfil">Editar</a></div>
       <div class="linha">${icon("lock")}<span class="meio"><b>E-mail e senha</b><small>${esc(s?.user?.email || "")}</small></span><a class="btn sm suave" href="#/nova-senha">Trocar senha</a></div></div>
+    <div class="sec"><h2>Segurança</h2></div>
+    <div class="cartao"><a class="linha" href="#/bloqueados">${icon("ban")}<span class="meio"><b>Bloqueados e silenciados</b><small>Quem você bloqueou ou tirou do seu Início</small></span>${icon("back").replace("<svg", '<svg style="transform:rotate(180deg);width:18px;height:18px;color:var(--tinta-3)"')}</a>
+      ${eu.moderador ? `<a class="linha" href="#/moderacao">${icon("shield")}<span class="meio"><b>Moderação</b><small>Analisar denúncias e ocultar conteúdo</small></span>${icon("back").replace("<svg", '<svg style="transform:rotate(180deg);width:18px;height:18px;color:var(--tinta-3)"')}</a>` : ""}</div>
     <div class="sec"><h2>Sobre</h2></div>
-    <div class="aviso">Clareira ${api.modo === "demo" ? "· <b>modo demonstração</b>: sem servidor conectado, tudo fica só neste aparelho." : "· conectado ao servidor."} Versão 0.1 (MVP).</div>
+    <div class="aviso">Clareira ${api.modo === "demo" ? "· <b>modo demonstração</b>: sem servidor conectado, tudo fica só neste aparelho." : "· conectado ao servidor."} Versão 0.2.</div>
     <div class="pad" style="display:grid;gap:12px;padding-bottom:30px">
       <button class="btn suave bloco" data-a="sair">${icon("logout")}Sair da conta</button>
       ${api.modo === "demo" ? `<button class="btn perigo bloco" data-a="zerarDemo">${icon("trash")}Apagar dados da demonstração</button>` : ""}
