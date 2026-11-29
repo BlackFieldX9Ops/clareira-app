@@ -1,7 +1,7 @@
 // Segurança: denunciar, bloquear, silenciar, pessoas bloqueadas e a fila da moderação.
 import { api } from "../api/index.js";
 import { $, $$, icon, av, esc, tempo, toast, topo, vazio, folhaOpcoes, midiaHTML } from "../ui.js";
-import { render } from "../main.js";
+import { render, voltar } from "../main.js";
 
 export const MOTIVOS = [
   ["spam", "Spam ou golpe", "Propaganda, links suspeitos, pedido de dinheiro"],
@@ -30,7 +30,7 @@ export async function telaDenunciar({ tipo, id }) {
       enviarDen: async (el) => {
         if (!motivo) { $(".erro").textContent = "Escolha um motivo."; return; }
         el.classList.add("carregando");
-        try { await api.denunciar({ tipo, id, motivo, detalhe: $("#denDet").value.trim() }); toast("Denúncia enviada. Obrigado por cuidar da Clareira 💙"); history.length > 1 ? history.back() : (location.hash = "#/inicio"); }
+        try { await api.denunciar({ tipo, id, motivo, detalhe: $("#denDet").value.trim() }); toast("Denúncia enviada. Obrigado por cuidar da Clareira 💙"); voltar(); }
         catch (e) { $(".erro").textContent = e.message; el.classList.remove("carregando"); }
       },
     } };

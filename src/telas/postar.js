@@ -1,5 +1,6 @@
 // Postar foto, vídeo, áudio ou texto, no perfil ou num grupo.
 import { api } from "../api/index.js";
+import { trocar } from "../main.js";
 import { $, icon, esc, toast, topo, audioHTML, fmtDur } from "../ui.js";
 import { prepararArquivo, criarGravador } from "../midia.js";
 
@@ -68,14 +69,14 @@ export async function telaPostar(_, q) {
         if (st.destino === "clarao") {
           if (st.tipo === "texto") { err.textContent = "O Clarão precisa de uma foto, vídeo ou áudio."; return; }
           btn.classList.add("carregando"); btn.textContent = "Enviando…";
-          try { await api.criarClarao({ blob: st.blob, tipo: st.tipo, legenda: legenda.slice(0, 200) }); toast("Clarão publicado! Some em 24 horas."); location.replace("#/inicio"); }
+          try { await api.criarClarao({ blob: st.blob, tipo: st.tipo, legenda: legenda.slice(0, 200) }); toast("Clarão publicado! Some em 24 horas."); trocar("#/inicio"); }
           catch (e) { err.textContent = e.message; btn.classList.remove("carregando"); btn.textContent = "Publicar"; }
           return;
         }
         btn.classList.add("carregando"); btn.textContent = st.blob ? "Enviando…" : "Publicando…"; $("#prog").classList.remove("oculto"); $("#prog i").style.width = "60%";
         try {
           const id = await api.criarPost({ legenda, blob: st.tipo === "texto" ? null : st.blob, tipo: st.tipo, grupoId: st.destino || null });
-          $("#prog i").style.width = "100%"; toast("Publicado!"); location.replace(`#/post/${id}`);
+          $("#prog i").style.width = "100%"; toast("Publicado!"); trocar(`#/post/${id}`);
         } catch (e) { err.textContent = e.message; btn.classList.remove("carregando"); btn.textContent = "Publicar"; $("#prog").classList.add("oculto"); }
       },
     } };

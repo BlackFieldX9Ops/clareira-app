@@ -16,7 +16,11 @@ const chrome = await abrirChrome();
 try {
   const A = await chrome.novaAba("A"); globalThis.__A = A;
   await A.tema("light");
-  await A.ir(URL0); await A.esperar("location.hash==='#/boas-vindas'");
+  await A.ir(URL0);
+  // trava de segurança: nunca rodar este teste contra o Supabase de verdade (cria contas e posts)
+  const real = await A.ev("(async()=>{for(const s of document.querySelectorAll('script[src]')){const t=await (await fetch(s.src)).text();if(/https:\\/\\/[a-z0-9]+\\.supabase\\.co/.test(t))return true}return false})()");
+  if (real) { console.error("PARADO: este build aponta para um Supabase de verdade. Use o build de demonstração (vite build --mode demo) ou o Supabase local."); chrome.fechar(); process.exit(3); }
+  await A.esperar("location.hash==='#/boas-vindas'");
   ok("abre na tela de boas-vindas", await A.ev("document.body.innerText.includes('Criar minha conta')"));
   await A.print(`${PR}/01-boas-vindas.png`);
   const hash = () => A.ev("location.hash");
@@ -34,8 +38,8 @@ try {
   ok("barra: Início · Grupos · + · Mensagens · Perfil", (await A.ev("[...document.querySelectorAll('#barra .aba')].map(a=>a.textContent.replace(/\\d+/g,'').trim()).join('|')")) === "Início|Grupos||Mensagens|Perfil");
 
   // ---------- postar ----------
-  await A.tocarEm(".aba-mais"); ok("+ abre opções (Clarão, foto, vídeo, áudio, texto, grupo)", await A.esperar("document.querySelectorAll('.folha-opcoes .opc').length===6"));
-  await A.tocarEm(".folha-opcoes .opc:nth-of-type(2)"); await A.esperar("location.hash.startsWith('#/postar')");
+  await A.tocarEm(".aba-mais"); ok("+ abre opções (Clarão, Lampejo, foto, vídeo, áudio, texto, grupo)", await A.esperar("document.querySelectorAll('.folha-opcoes .opc').length===7"));
+  await A.tocarEm(".folha-opcoes .opc:nth-of-type(3)"); await A.esperar("location.hash.startsWith('#/postar')");
   await A.arquivo("#arq", F("foto-teste.jpg")); ok("prévia da foto escolhida", await A.esperar("!!document.querySelector('#previa img')"));
   await A.digitar("[name=legenda]", "Pôr do sol no parque 🌅 #teste"); await A.print(`${PR}/04-postar-foto.png`);
   await A.tocarEm("#btnPub"); ok("foto publicada abre o post", await A.esperar("location.hash.startsWith('#/post/') && !!document.querySelector('.post-m img')", 15000));
@@ -89,7 +93,7 @@ try {
   // ---------- pessoa B ----------
   const B = await chrome.novaAba("B", { separar: SEPARAR }); await B.tema("light"); globalThis.__B = B;
   await B.ir(URL0, 1500);
-  if (await B.ev("location.hash!=='#/boas-vindas'")) { await B.ev("sessionStorage.setItem('clareira-demo-sessao','x')"); await B.ev("location.hash='#/boas-vindas'"); await B.ev("setTimeout(()=>location.reload(),50),1"); await new Promise((r) => setTimeout(r, 1800)); }
+  if (await B.ev("location.hash!=='#/boas-vindas'")) { await B.ev("sessionStorage.setItem('clareira-demo-sessao','x')"); await B.ir(URL0 + "?outra=1#/boas-vindas", 2000); }
   ok("pessoa B se cadastra em outra aba", await cadastrar(B, B_));
   await B.ir(URL0 + "#/buscar?q=" + A_.usuario, 1500); ok("busca encontra a pessoa A", await B.esperar(`document.body.innerText.includes(${JSON.stringify(A_.nome)})`));
   await B.tocarEm(".cartao .linha a.meio"); await B.esperar("location.hash.startsWith('#/perfil/')");
@@ -121,6 +125,24 @@ try {
   await A.print(`${PR}/09-chat.png`);
   await B.digitar("#msg", "Recebi tudo! 🎉"); await B.tocarEm("#btnEnv");
   ok("A recebe em tempo real também", await A.esperar("document.querySelector('#chat')?.innerText.includes('Recebi tudo!')", 12000));
+
+  // ---------- voltar: seta e gesto/botão voltar do celular ----------
+  ok("conversa tem seta de voltar no topo à esquerda", await A.ev("(()=>{const v=document.querySelector('.topo [data-voltar]');if(!v)return false;const r=v.getBoundingClientRect();return r.left<60&&r.top<70})()"));
+  await sleep(300); await A.print(`${PR}/09b-conversa-seta-voltar.png`);
+  await A.tocarEm(".topo [data-voltar]"); ok("seta da conversa volta para Mensagens", await A.esperar("location.hash==='#/mensagens' && !!document.querySelector('[data-conv]')"));
+  await A.tocarEm(`[data-conv="${chat1}"]`); await A.esperar("location.hash.startsWith('#/chat/')");
+  await A.ev("history.back()"); ok("gesto/botão voltar na conversa volta para Mensagens (não sai do app)", await A.esperar("location.hash==='#/mensagens' && !!document.querySelector('[data-conv]')"));
+  await A.ev("history.back()"); ok("voltar de novo vai para a tela anterior (Início)", await A.esperar("location.hash==='#/inicio'"));
+  await A.ir(URL0 + "#/ajustes", 1200); await A.tocarEm('a[href="#/nova-senha"]'); await A.esperar("location.hash==='#/nova-senha'");
+  ok("Trocar senha tem seta de voltar", await A.ev("!!document.querySelector('.topo [data-voltar]')"));
+  await A.tocarEm(".topo [data-voltar]"); ok("seta do Trocar senha volta para Ajustes", await A.esperar("location.hash==='#/ajustes'"));
+  await A.tocarEm('a[href="#/nova-senha"]'); await A.esperar("location.hash==='#/nova-senha'");
+  await A.ev("history.back()"); ok("gesto voltar no Trocar senha volta para Ajustes", await A.esperar("location.hash==='#/ajustes'"));
+  // abriu o app direto numa conversa (link/notificação): voltar → Mensagens → Início
+  await A.ir("about:blank", 300); await A.ir(URL0 + "#/chat/" + chat1, 2200);
+  ok("link direto: conversa abre", await A.esperar("location.hash.startsWith('#/chat/') && !!document.querySelector('#chat')"));
+  await A.ev("history.back()"); ok("link direto: voltar vai para Mensagens", await A.esperar("location.hash==='#/mensagens'"));
+  await A.ev("history.back()"); ok("link direto: voltar de novo vai para o Início (raiz)", await A.esperar("location.hash==='#/inicio'"));
 
   // ---------- notificações ----------
   await A.ir(URL0 + "#/notificacoes", 1500);
@@ -162,6 +184,46 @@ try {
   ok("A vê “1 visualização” no próprio Clarão", await A.esperar("location.hash.startsWith('#/clarao/') && document.querySelector('#clVistas')?.innerText.includes('1 visualização')", 8000));
   await A.tocarEm("#clVistas"); ok("lista de quem viu mostra B", await A.esperar(`document.querySelector('.folha-opcoes')?.innerText.includes(${JSON.stringify(B_.nome)})`, 6000));
   await sleep(400); await A.print(`${PR}/17-clarao-visualizacoes.png`);
+
+  // ---------- Lampejos (vídeos curtos) + câmera ----------
+  await A.ir(URL0 + "#/inicio", 1500); await sleep(500); await A.print(`${PR}/03b-inicio-compacto.png`);
+  ok("topo do Início compacto (≤ 56 px) sem o slogan", await A.ev("document.querySelector('.topo').getBoundingClientRect().height<=56 && getComputedStyle(document.querySelector('.topo .marca small')||document.body).display!=='block'"));
+  ok("barra de baixo com ~56 px", await A.ev("(()=>{const h=document.querySelector('#barra').getBoundingClientRect().height;return h>=50&&h<=60})()"));
+  await A.tocarEm("[data-lampejos]"); ok("ícone do topo abre os Lampejos", await A.esperar("location.hash.startsWith('#/lampejos') && !!document.querySelector('.lp')"));
+  ok("Lampejos tem seta de voltar", await A.ev("!!document.querySelector('.lp-topo [data-voltar]')"));
+  await A.tocarEm('.lp-topo a[href="#/gravar"]'); ok("câmera abre", await A.esperar("location.hash==='#/gravar' && !!document.querySelector('#camTela')"));
+  await sleep(1800);
+  ok("câmera mostra a imagem (canvas desenhado)", await A.ev("(()=>{const c=document.querySelector('#camTela');const d=c.getContext('2d').getImageData(360,640,1,1).data;return d[0]+d[1]+d[2]>0})()"));
+  ok("câmera: fechar, flash, virar, galeria, disparo", await A.ev("['.cam-topo [data-voltar]','#camFlash','[data-a=camVirar]','.cam-galeria','#camDisparo'].every(s=>document.querySelector(s))"));
+  await A.tocarEm("#camDur"); ok("duração 15 → 30 s", await A.ev("document.querySelector('#camDur span').textContent==='30 s'"));
+  await A.tocarEm("#camDur"); await A.tocarEm("#camDur"); await A.tocarEm("#camVel"); ok("velocidade 1x → 2x", await A.ev("document.querySelector('#camVel span').textContent==='2x'"));
+  await A.tocarEm("#camVel"); await A.tocarEm("#camVel"); await A.tocarEm("#camTimer"); ok("temporizador 3 s", await A.ev("document.querySelector('#camTimer span').textContent==='3 s'"));
+  await A.tocarEm("#camTimer"); await A.tocarEm("#camTimer"); await A.tocarEm("#camEfeito"); ok("efeito Vívido", await A.ev("document.querySelector('#camEfeito span').textContent==='Vívido'"));
+  await sleep(400); await A.print(`${PR}/24-camera.png`);
+  await A.tocarEm("#camDisparo"); await sleep(600); ok("gravando (disparo vermelho)", await A.ev("document.querySelector('#cam').classList.contains('gravando')"));
+  await sleep(2600); await A.tocarEm("#camDisparo");
+  ok("gravação vai para a revisão com o vídeo", await A.esperar("location.hash==='#/lampejo-novo' && (document.querySelector('#revVideo')?.readyState||0)>=1", 10000));
+  await A.digitar("#revLeg", "Meu primeiro Lampejo ⚡ #teste"); await A.tocarEm("#revPublicar");
+  ok("Lampejo publicado aparece no feed", await A.esperar("location.hash.startsWith('#/lampejos') && [...document.querySelectorAll('.lp-item')].some(i=>i.innerText.includes('Meu primeiro Lampejo'))", 20000));
+  await marcar(A, ".lp-item", "Meu primeiro Lampejo", "lpA");
+  ok("vídeo toca sozinho no feed", await A.esperar("(()=>{const v=document.querySelector('[data-teste=lpA] video');return v.readyState>=2 && !v.paused && v.currentTime>0})()", 8000));
+  await sleep(300); await A.print(`${PR}/25-lampejos-feed.png`);
+  await A.tocarEm("[data-teste=lpA] [data-a=lpSalvar]"); ok("salvar Lampejo", await A.esperar("document.querySelector('[data-teste=lpA] [data-a=lpSalvar]').classList.contains('on')"));
+  // vídeo da galeria com efeito → regravado em 720p/1,5 Mbps
+  await A.ir(URL0 + "#/gravar", 1500); await A.tocarEm("#camEfeito"); await A.arquivo("#camGaleria", F("video-teste.mp4"));
+  ok("vídeo da galeria com efeito é preparado e vai para a revisão", await A.esperar("location.hash==='#/lampejo-novo' && (document.querySelector('#revVideo')?.readyState||0)>=1", 20000));
+  ok("revisão mostra a duração (~4 s)", await A.ev("/^[3-5](,\\d)? s/.test(document.querySelector('.cam-tempo').textContent)"));
+  await A.tocarEm(".cam-topo [data-voltar]"); ok("voltar da revisão volta para a câmera", await A.esperar("location.hash==='#/gravar'"));
+  await A.tocarEm(".cam-topo [data-voltar]"); ok("fechar a câmera volta para os Lampejos", await A.esperar("location.hash.startsWith('#/lampejos')"));
+  // pessoa B assiste, curte e conta como visualização
+  await B.ir(URL0 + "#/lampejos", 1800); await B.esperar("[...document.querySelectorAll('.lp-item')].some(i=>i.innerText.includes('Meu primeiro Lampejo'))", 8000);
+  await marcar(B, ".lp-item", "Meu primeiro Lampejo", "lpB"); await B.print(`${PR}/25b-lampejos-B.png`); await B.ev("document.querySelector('[data-teste=lpB]').scrollIntoView()"); await sleep(2800);
+  await B.tocarEm("[data-teste=lpB] [data-a=lpCurtir]"); ok("B curte o Lampejo (contador 1)", await B.esperar("(()=>{const b=document.querySelector('[data-teste=lpB] [data-a=lpCurtir]');return b.classList.contains('on')&&b.innerText.trim()==='1'})()"));
+  const idLp = await B.ev("document.querySelector('[data-teste=lpB]').dataset.lp");
+  await B.tocarEm("[data-teste=lpB] a[href^='#/post/']"); ok("comentários do Lampejo abrem", await B.esperar("location.hash.startsWith('#/post/')"));
+  await B.ev("history.back()"); ok("voltar dos comentários cai no mesmo Lampejo", await B.esperar(`location.hash==='#/lampejos?id=${idLp}' && !!document.querySelector('[data-lp="${idLp}"]')`, 6000));
+  await A.ir(URL0 + "#/inicio", 600); await A.ir(URL0 + "#/lampejos?id=" + idLp, 1800);
+  ok("A vê 1 visualização (de B) no Lampejo", await A.esperar(`document.querySelector('[data-lp="${idLp}"] .lp-info small')?.innerText.includes('1 visualização')`, 8000));
 
   // ---------- denúncias ----------
   await B.ir(URL0 + "#/chat/" + chat1, 1800);
@@ -243,11 +305,12 @@ try {
   ok("admin adiciona B de volta pela busca", await A.esperar(`[...document.querySelectorAll('[data-membro]')].some(l=>l.innerText.includes(${JSON.stringify(B_.nome)}))`, 8000));
 
   // ---------- rotas: sem tela vazia e sem rolagem lateral ----------
-  for (const r of ["inicio", "buscar", "notificacoes", "ajustes", "perfil", "perfil/" + B_.usuario, "perfil/" + A_.usuario + "/seguidores", "editar-perfil", "grupos", "criar-grupo", "grupo/" + grupoId, "grupo/" + grupoId + "/membros", "mensagens", "nova-conversa", "chat/" + chat1, "chat/" + chatGrupo, "post/" + postFoto, "postar?tipo=foto", "postar?tipo=audio", "postar?destino=clarao&tipo=foto", "bloqueados", "moderacao", "grupo/" + grupoId + "/editar", "denunciar/post/" + postFoto]) {
+  for (const r of ["inicio", "buscar", "notificacoes", "ajustes", "perfil", "perfil/" + B_.usuario, "perfil/" + A_.usuario + "/seguidores", "editar-perfil", "grupos", "criar-grupo", "grupo/" + grupoId, "grupo/" + grupoId + "/membros", "mensagens", "nova-conversa", "chat/" + chat1, "chat/" + chatGrupo, "post/" + postFoto, "postar?tipo=foto", "postar?tipo=audio", "postar?destino=clarao&tipo=foto", "bloqueados", "moderacao", "grupo/" + grupoId + "/editar", "denunciar/post/" + postFoto, "nova-senha", "lampejos", "gravar"]) {
     for (const t of ["light", "dark"]) {
       await A.tema(t); await A.ir(URL0 + "#/" + r, 1100);
       const len = await A.ev("document.querySelector('#tela').innerText.length"); if (len < 20) { console.log("  ✗ tela vazia:", r, t); falhas++; }
       if (await A.ev("document.documentElement.scrollWidth>391")) { console.log("  ✗ rolagem lateral em", r, t); falhas++; }
+      if (t === "light" && !["inicio", "grupos", "mensagens", "perfil"].includes(r) && !(await A.ev("!!document.querySelector('#tela [data-voltar]')"))) { console.log("  ✗ sem seta de voltar:", r); falhas++; }
     }
   }
   await A.tema("light");

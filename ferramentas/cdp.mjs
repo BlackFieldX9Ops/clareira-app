@@ -34,7 +34,8 @@ export async function abrirChrome({ extra = [] } = {}) {
       tocar: async (x, y) => { await frente(); await s("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] }); await sleep(40); await s("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await sleep(450); },
       async tocarEm(sel) {
         const pos = async () => ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});if(!e)return null;e.scrollIntoView({block:"center"});const r=e.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()`);
-        if (!(await pos())) throw new Error(`[${nome}] não achei ${sel}`); await sleep(120); const p = await pos(); await aba.tocar(...p);
+        let achou = await pos(); for (let k = 0; !achou && k < 40; k++) { await sleep(200); achou = await pos(); } // espera a tela terminar de abrir (até 8 s)
+        if (!achou) throw new Error(`[${nome}] não achei ${sel}`); await sleep(120); const p = await pos(); await aba.tocar(...p);
       },
       async digitar(sel, texto) { await aba.tocarEm(sel); await ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});e.focus();e.value="";})()`); await s("Input.insertText", { text: texto }); await ev(`document.querySelector(${JSON.stringify(sel)}).dispatchEvent(new Event("input",{bubbles:true}))`); },
       async arquivo(sel, caminho) { const d = await s("DOM.getDocument", { depth: -1 }); const q = await s("DOM.querySelector", { nodeId: d.result.root.nodeId, selector: sel }); if (!q.result?.nodeId) throw new Error(`[${nome}] input ${sel} não existe`); await s("DOM.setFileInputFiles", { nodeId: q.result.nodeId, files: [caminho] }); await sleep(900); },
