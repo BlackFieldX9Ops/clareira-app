@@ -30,7 +30,7 @@ export async function abrirChrome({ extra = [] } = {}) {
     const frente = async () => { if (send.ativa !== sessionId) { await s("Page.bringToFront"); send.ativa = sessionId; await sleep(150); } };
     const aba = {
       nome, erros, s, ev,
-      ir: async (url, ms = 900) => { await s("Page.navigate", { url }); await sleep(ms); },
+      ir: async (url, ms = 900) => { await s("Page.navigate", { url }); await sleep(ms); await aba.esperar("document.readyState===\"complete\" && !document.getElementById(\"splash\")", 8000); },
       tocar: async (x, y) => { await frente(); await s("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x, y }] }); await sleep(40); await s("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); await sleep(450); },
       async tocarEm(sel) {
         const pos = async () => ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});if(!e)return null;e.scrollIntoView({block:"center"});const r=e.getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()`);

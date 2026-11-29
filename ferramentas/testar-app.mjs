@@ -38,7 +38,7 @@ try {
   ok("barra: Início · Grupos · + · Mensagens · Perfil", (await A.ev("[...document.querySelectorAll('#barra .aba')].map(a=>a.textContent.replace(/\\d+/g,'').trim()).join('|')")) === "Início|Grupos||Mensagens|Perfil");
 
   // ---------- postar ----------
-  await A.tocarEm(".aba-mais"); ok("+ abre opções (Clarão, Lampejo, foto, vídeo, áudio, texto, grupo)", await A.esperar("document.querySelectorAll('.folha-opcoes .opc').length===7"));
+  await A.tocarEm(".aba-mais"); ok("+ abre opções (Clarão, Lampejo, foto, vídeo, áudio, texto, grupo, encontro)", await A.esperar("document.querySelectorAll('.folha-opcoes .opc').length===8"));
   await A.tocarEm(".folha-opcoes .opc:nth-of-type(3)"); await A.esperar("location.hash.startsWith('#/postar')");
   await A.arquivo("#arq", F("foto-teste.jpg")); ok("prévia da foto escolhida", await A.esperar("!!document.querySelector('#previa img')"));
   await A.digitar("[name=legenda]", "Pôr do sol no parque 🌅 #teste"); await A.print(`${PR}/04-postar-foto.png`);
@@ -70,7 +70,7 @@ try {
   await A.tocarEm('a[href="#/editar-perfil"]'); await A.esperar("!!document.querySelector('form[data-a=salvar]')");
   await A.arquivo("#fotoArq", F("foto-teste.jpg")); await A.digitar("[name=bio]", "Fotógrafa de fim de semana 📷");
   await A.tocarEm("form[data-a=salvar] button[type=submit]");
-  ok("editar perfil salva bio e foto", await A.esperar("location.hash==='#/perfil' && document.body.innerText.includes('Fotógrafa de fim de semana') && !!document.querySelector('.perfil-topo .av img')", 10000));
+  ok("editar perfil salva bio e foto", await A.esperar("location.hash==='#/perfil' && document.body.innerText.includes('Fotógrafa de fim de semana') && !!document.querySelector('.pf .av img')", 10000));
   await A.print(`${PR}/06-perfil.png`);
 
   // ---------- grupo ----------
@@ -119,8 +119,12 @@ try {
   ok("B recebe a resposta em tempo real (sem recarregar)", await B.esperar("document.querySelector('#chat')?.innerText.includes('Tudo ótimo, Bruno!')", 12000));
   await A.arquivo("#anexo", F("foto-teste.jpg")); ok("A envia foto no chat", await A.esperar("!!document.querySelector('#chat .bol.eu img')", 10000));
   ok("B recebe a foto", await B.esperar("!!document.querySelector('#chat .bol:not(.eu) img')", 12000));
-  await A.tocarEm("#btnMic"); await sleep(1600); ok("gravando áudio no chat", await A.ev("!!document.querySelector('#gInfo')"));
-  await A.tocarEm("[data-a=audio]"); ok("A envia áudio no chat", await A.esperar("!!document.querySelector('#chat .bol.eu .audio')", 10000));
+  { const [mx, my] = await A.ev("(()=>{const r=document.querySelector('#btnMic').getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()");
+    await A.s("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: mx, y: my }] }); await sleep(800);
+    for (let k = 1; k <= 6; k++) { await A.s("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: [{ x: mx, y: my - k * 18 }] }); await sleep(40); }
+    await A.s("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }); }
+  await sleep(1200); ok("gravando áudio no chat (segurar e deslizar ↑ trava)", await A.ev("document.querySelector('#compor').dataset.modo==='travado'"));
+  await A.tocarEm("[data-a=enviarAudio]"); ok("A envia áudio no chat", await A.esperar("!!document.querySelector('#chat .bol.eu .audio')", 10000));
   ok("B recebe o áudio", await B.esperar("!!document.querySelector('#chat .bol:not(.eu) .audio')", 12000));
   await A.print(`${PR}/09-chat.png`);
   await B.digitar("#msg", "Recebi tudo! 🎉"); await B.tocarEm("#btnEnv");
