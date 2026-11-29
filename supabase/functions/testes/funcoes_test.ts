@@ -74,3 +74,23 @@ Deno.test("alerta-moderacao ponta a ponta: webhook → Resend com os e-mails da 
     const sem = await fetch("http://127.0.0.1:8000/", { method: "POST", body: "{}" }); assertEquals(sem.status, 401); await sem.body?.cancel();
   } finally { p.kill(); await p.output().catch(() => {}); await srv.shutdown(); }
 });
+
+import { configDoAmbiente, transcrever as transcreverAudio } from "../transcrever/whisper.ts";
+Deno.test("transcrever: desligada sem TRANSCRICAO_URL; manda multipart compatível com Whisper e limpa o texto", async () => {
+  assertEquals(configDoAmbiente(() => undefined), null);
+  const env: Record<string, string> = { TRANSCRICAO_URL: "http://whisper.local/v1/audio/transcriptions", TRANSCRICAO_CHAVE: "k123" };
+  const cfg = configDoAmbiente((k) => env[k])!; assertEquals(cfg.modelo, "whisper-1"); assertEquals(cfg.idioma, "pt");
+  let visto: { url: string; auth: string | null; campos: Record<string, string>; arq?: File } | null = null;
+  const falso = (async (url: string, init: RequestInit) => {
+    const f = init.body as FormData; const campos: Record<string, string> = {};
+    for (const [k, v] of f.entries()) if (typeof v === "string") campos[k] = v;
+    visto = { url, auth: new Headers(init.headers).get("authorization"), campos, arq: f.get("file") as File };
+    return new Response(JSON.stringify({ text: "  oi   gente,\n tudo bem?  " }), { status: 200 });
+  }) as unknown as typeof fetch;
+  const t = await transcreverAudio(cfg, new Blob([new Uint8Array(900)], { type: "audio/webm" }), "a.webm", falso);
+  assertEquals(t, "oi gente, tudo bem?");
+  assertEquals(visto!.url, env.TRANSCRICAO_URL); assertEquals(visto!.auth, "Bearer k123");
+  assertEquals(visto!.campos, { model: "whisper-1", language: "pt", response_format: "json" }); assertEquals(visto!.arq!.name, "a.webm");
+  const erro = (async () => new Response("x", { status: 503 })) as unknown as typeof fetch;
+  let msg = ""; try { await transcreverAudio(cfg, new Blob(["x"]), "a.webm", erro); } catch (e) { msg = (e as Error).message; } assertMatch(msg, /503/);
+});
