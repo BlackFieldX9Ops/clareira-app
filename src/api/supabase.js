@@ -12,6 +12,8 @@ const traduzErro = (e) => {
   if (/rate limit/i.test(m)) return "Muitas tentativas. Espere um pouco e tente de novo.";
   if (/perfis_usuario_key|duplicate key.*usuario/i.test(m)) return "Esse nome de usuário já está em uso.";
   if (/usuario_check/i.test(m)) return "Usuário: use 3 a 30 letras minúsculas, números, ponto ou _.";
+  if (/denuncias_denunciante_alvo/i.test(m)) return "Você já denunciou isso. Obrigado!";
+  if (/row-level security|permission denied/i.test(m)) return "Você não tem permissão para fazer isso.";
   if (/Failed to fetch|NetworkError/i.test(m)) return "Sem conexão com o servidor. Verifique sua internet.";
   return m || "Algo deu errado. Tente de novo.";
 };
@@ -40,7 +42,7 @@ export function criarApiSupabase(url, chave) {
     return (id) => perfisCache.get(id) || { id, nome: "Alguém", usuario: "" };
   }
   const postDe = (r) => ({ id: r.id, autor: { id: r.autor, nome: r.autor_nome, usuario: r.autor_usuario, avatar_url: r.autor_avatar }, grupo: r.grupo_id ? { id: r.grupo_id, nome: r.grupo_nome } : null,
-    legenda: r.legenda, midia_tipo: r.midia_tipo, midia_url: pub("posts", r.midia_path), criado_em: r.criado_em, curtidas: Number(r.curtidas), comentarios: Number(r.comentarios), curti: r.curti });
+    legenda: r.legenda, midia_tipo: r.midia_tipo, midia_url: pub("posts", r.midia_path), criado_em: r.criado_em, curtidas: Number(r.curtidas), comentarios: Number(r.comentarios), curti: r.curti, oculto: !!r.oculto });
 
   const api = {
     modo: "supabase",
@@ -73,7 +75,10 @@ export function criarApiSupabase(url, chave) {
         sb.from("posts").select("*", { count: "exact", head: true }).eq("autor", p.id).is("grupo_id", null).then((r) => r.count || 0),
         sb.from("seguidores").select("seguido").eq("seguidor", uid()).eq("seguido", p.id).maybeSingle().then((r) => !!r.data),
         sb.from("seguidores").select("seguido").eq("seguidor", p.id).eq("seguido", uid()).maybeSingle().then((r) => !!r.data)]);
-      return { ...p, seguidores, seguindo, posts, sigo, meSegue };
+      const [bloqueei, silenciei] = p.id === uid() ? [false, false] : await Promise.all([
+        sb.from("bloqueios").select("bloqueado").eq("bloqueador", uid()).eq("bloqueado", p.id).maybeSingle().then((r) => !!r.data),
+        sb.from("silenciados").select("silenciado").eq("quem", uid()).eq("silenciado", p.id).maybeSingle().then((r) => !!r.data)]);
+      return { ...p, seguidores, seguindo, posts, sigo, meSegue, bloqueei, silenciei };
     },
     async atualizarPerfil({ nome, usuario, bio, avatar }) {
       const mud = { nome, usuario, bio };
@@ -117,7 +122,7 @@ export function criarApiSupabase(url, chave) {
     },
     async apagarPost(id) {
       const r = ok(await sb.from("posts").select("midia_path, autor").eq("id", id).maybeSingle());
-      ok(await sb.from("posts").delete().eq("id", id));
+      if (!ok(await sb.from("posts").delete().eq("id", id).select("id")).length) throw new Error("Você não pode apagar este post.");
       if (r?.midia_path && r.autor === uid()) await sb.storage.from("posts").remove([r.midia_path]);
     },
     async curtir(id, on) {
@@ -125,11 +130,11 @@ export function criarApiSupabase(url, chave) {
       else ok(await sb.from("curtidas").delete().eq("post_id", id).eq("usuario_id", uid()));
     },
     async comentarios(postId) {
-      const rs = ok(await sb.from("comentarios").select("*").eq("post_id", postId).order("criado_em").limit(300));
+      const rs = ok(await sb.from("comentarios").select("*").eq("post_id", postId).order("criado_em").limit(300)).filter((r) => !r.oculto || r.autor === uid());
       const get = await perfisPorId(rs.map((r) => r.autor)); return rs.map((r) => ({ ...r, autor: get(r.autor) }));
     },
     async comentar(postId, texto) { ok(await sb.from("comentarios").insert({ post_id: postId, autor: uid(), texto })); },
-    async apagarComentario(id) { ok(await sb.from("comentarios").delete().eq("id", id)); },
+    async apagarComentario(id) { if (!ok(await sb.from("comentarios").delete().eq("id", id).select("id")).length) throw new Error("Você não pode apagar este comentário."); },
 
     // ---------- grupos ----------
     async meusGrupos() {
@@ -217,6 +222,55 @@ export function criarApiSupabase(url, chave) {
       const get = await perfisPorId(rs.map((r) => r.ator));
       return rs.map((r) => ({ ...r, ator: get(r.ator), post: r.posts ? { legenda: r.posts.legenda, midia_tipo: r.posts.midia_tipo, midia_url: pub("posts", r.posts.midia_path) } : null, grupo: r.grupos }));
     },
+    // ---------- segurança: denunciar, bloquear, silenciar ----------
+    async denunciar({ tipo, id, motivo, detalhe = "" }) {
+      const { error } = await sb.from("denuncias").insert({ alvo_tipo: tipo, alvo_id: id, motivo, detalhe });
+      if (error) throw new Error(error.code === "23505" ? "Você já denunciou isso. Obrigado!" : traduzErro(error));
+    },
+    async bloquear(id) { const { error } = await sb.from("bloqueios").insert({ bloqueador: uid(), bloqueado: id }); if (error && error.code !== "23505") throw new Error(traduzErro(error)); },
+    async desbloquear(id) { ok(await sb.from("bloqueios").delete().eq("bloqueador", uid()).eq("bloqueado", id)); },
+    async bloqueados() { const ids = ok(await sb.from("bloqueios").select("bloqueado").eq("bloqueador", uid()).order("criado_em", { ascending: false })).map((r) => r.bloqueado); const get = await perfisPorId(ids); return ids.map(get); },
+    async silenciar(id) { const { error } = await sb.from("silenciados").insert({ quem: uid(), silenciado: id }); if (error && error.code !== "23505") throw new Error(traduzErro(error)); },
+    async dessilenciar(id) { ok(await sb.from("silenciados").delete().eq("quem", uid()).eq("silenciado", id)); },
+    async silenciados() { const ids = ok(await sb.from("silenciados").select("silenciado").eq("quem", uid()).order("criado_em", { ascending: false })).map((r) => r.silenciado); const get = await perfisPorId(ids); return ids.map(get); },
+
+    // ---------- moderação (só quem tem perfis.moderador = true) ----------
+    async filaModeracao(aba = "abertas") {
+      let q = sb.from("denuncias").select("*").order("criado_em", { ascending: false }).limit(100);
+      q = aba === "abertas" ? q.eq("status", "aberta") : q.neq("status", "aberta");
+      const rs = ok(await q); const get = await perfisPorId(rs.flatMap((r) => [r.denunciante, r.alvo_autor]));
+      const msgs = await assinadas(rs.filter((r) => r.alvo_tipo === "mensagem").map((r) => r.midia_path));
+      return rs.map((r) => ({ ...r, denunciante: get(r.denunciante), alvo_autor: r.alvo_autor ? get(r.alvo_autor) : null,
+        midia_url: !r.midia_path ? null : r.alvo_tipo === "mensagem" ? msgs[r.midia_path] || null : r.alvo_tipo === "perfil" ? r.midia_path : pub("posts", r.midia_path) }));
+    },
+    async moderar(id, acao) { ok(await sb.rpc("moderar", { p_denuncia: id, p_acao: acao })); },
+
+    // ---------- admin de grupo ----------
+    async editarGrupo(id, { nome, descricao, privado, capa }) {
+      const mud = { nome, descricao, privado }; if (capa) mud.capa_url = pub("posts", await subir("posts", uid(), capa));
+      if (!ok(await sb.from("grupos").update(mud).eq("id", id).select("id")).length) throw new Error("Só admins editam o grupo.");
+    },
+    async removerMembro(g, u) { if (!ok(await sb.from("grupo_membros").delete().eq("grupo_id", g).eq("usuario_id", u).select("usuario_id")).length) throw new Error("Não foi possível remover essa pessoa."); },
+    async definirPapel(g, u, papel) { if (!ok(await sb.from("grupo_membros").update({ papel }).eq("grupo_id", g).eq("usuario_id", u).select("usuario_id")).length) throw new Error("Não foi possível mudar o papel."); },
+    async adicionarMembro(g, u) { const { error } = await sb.from("grupo_membros").insert({ grupo_id: g, usuario_id: u, papel: "membro" }); if (error && error.code !== "23505") throw new Error(traduzErro(error)); },
+
+    // ---------- Clarões (24 h) ----------
+    async claroes() {
+      const rs = ok(await sb.from("claroes").select("*").gt("expira_em", new Date().toISOString()).order("criado_em").limit(300));
+      const vistos = new Set(rs.length ? ok(await sb.from("clarao_vistas").select("clarao_id").eq("usuario_id", uid()).in("clarao_id", rs.map((r) => r.id))).map((r) => r.clarao_id) : []);
+      const get = await perfisPorId(rs.map((r) => r.autor)); const por = new Map();
+      for (const r of rs) { if (!por.has(r.autor)) por.set(r.autor, { autor: get(r.autor), itens: [] }); por.get(r.autor).itens.push({ id: r.id, midia_tipo: r.midia_tipo, midia_url: pub("posts", r.midia_path), legenda: r.legenda, criado_em: r.criado_em, expira_em: r.expira_em, visto: r.autor === uid() || vistos.has(r.id) }); }
+      return [...por.values()].map((g) => ({ ...g, novos: g.itens.some((i) => !i.visto) })).sort((a, b) => (a.autor.id === uid() ? -1 : b.autor.id === uid() ? 1 : b.novos - a.novos || (a.itens.at(-1).criado_em < b.itens.at(-1).criado_em ? 1 : -1)));
+    },
+    async criarClarao({ blob, tipo, legenda = "" }) {
+      if (!blob) throw new Error("Escolha uma foto, vídeo ou áudio para o Clarão.");
+      const midia_path = await subir("posts", uid(), blob);
+      return ok(await sb.from("claroes").insert({ midia_tipo: tipo, midia_path, legenda }).select("id").single()).id;
+    },
+    async verClarao(id) { await sb.from("clarao_vistas").upsert({ clarao_id: id, usuario_id: uid() }, { onConflict: "clarao_id,usuario_id", ignoreDuplicates: true }); },
+    async vistasClarao(id) { const rs = ok(await sb.from("clarao_vistas").select("usuario_id, visto_em").eq("clarao_id", id).order("visto_em", { ascending: false })); const get = await perfisPorId(rs.map((r) => r.usuario_id)); return rs.map((r) => ({ ...get(r.usuario_id), visto_em: r.visto_em })); },
+    async apagarClarao(id) { const r = ok(await sb.from("claroes").select("midia_path, autor").eq("id", id).maybeSingle()); ok(await sb.from("claroes").delete().eq("id", id)); if (r?.autor === uid()) await sb.storage.from("posts").remove([r.midia_path]); },
+
     async marcarNotificacoesLidas() { await sb.from("notificacoes").update({ lida: true }).eq("usuario_id", uid()).eq("lida", false); },
     async contadores() {
       const [n, cs] = await Promise.all([sb.from("notificacoes").select("*", { count: "exact", head: true }).eq("usuario_id", uid()).eq("lida", false), sb.rpc("minhas_conversas")]);

@@ -54,15 +54,28 @@ function semente() {
   s.comentarios.push({ id: uuid(), post_id: s.posts[0].id, autor: lu, texto: "Que cor linda! Qual é o esmalte?", criado_em: atras(8) });
   return s;
 }
+function semearClaroes(s) {
+  const C = (autor, img, legenda, min) => ({ id: uuid(), autor, midia_tipo: "foto", midia_path: "demo:" + img, legenda, criado_em: atras(min), expira_em: new Date(Date.now() - min * 60000 + 864e5).toISOString(), oculto: false });
+  s.claroes.push(C("d0000000-0000-4000-8000-000000000003", "cena5.webp", "Forno aceso desde cedo 🔥", 95), C("d0000000-0000-4000-8000-000000000003", "cena4.webp", "Resultado da fornada", 40),
+    C("d0000000-0000-4000-8000-000000000002", "cena8.webp", "Pão de fermentação natural saindo agora", 25));
+}
 const SEMENTES = ["d0000000-0000-4000-8000-000000000003", "d0000000-0000-4000-8000-000000000002", "d0000000-0000-4000-8000-000000000005", "d0000000-0000-4000-8000-000000000004"];
 const RESPOSTAS = ["Que legal! 😄", "Combinado!", "Hahaha, adorei", "Vamos sim!", "Me conta mais 👀", "Boa ideia!"];
 
 export function criarApiDemo() {
-  let S = null;
-  const carregar = () => { try { S = JSON.parse(localStorage.getItem(CHAVE)); } catch { S = null; } if (!S) { S = semente(); salvar(false); } return S; };
+  let S = null, ultimo = null; // ultimo: texto salvo mais recente (outra aba pode ter mudado)
+  const carregar = () => {
+    try { ultimo = localStorage.getItem(CHAVE); S = JSON.parse(ultimo); } catch { S = null; }
+    if (!S) { S = semente(); salvar(false); }
+    for (const k of ["bloqueios", "silenciados", "denuncias", "claroes", "clarao_vistas"]) S[k] ||= [];
+    // Clarões fictícios: se os da demonstração venceram, nascem outros (para sempre ter algo no topo do Início)
+    const vivos = S.claroes.some((c) => SEMENTES.includes(c.autor) && c.expira_em > new Date().toISOString());
+    if (!vivos) { semearClaroes(S); localStorage.setItem(CHAVE, (ultimo = JSON.stringify(S))); }
+    return S;
+  };
   const ouvintes = new Set();
   const avisar = () => ouvintes.forEach((f) => { try { f(); } catch (e) { console.error(e); } });
-  function salvar(av = true) { localStorage.setItem(CHAVE, JSON.stringify(S)); if (av) avisar(); }
+  function salvar(av = true) { localStorage.setItem(CHAVE, (ultimo = JSON.stringify(S))); if (av) avisar(); }
   addEventListener("storage", (e) => { if (e.key === CHAVE) { carregar(); avisar(); } });
   carregar();
 
@@ -72,17 +85,29 @@ export function criarApiDemo() {
   const res = (v) => (typeof v === "string" && v.startsWith("idb:") ? urls.get(v.slice(4)) || null : v);
   const perfil = (id) => { const p = S.perfis.find((x) => x.id === id); return p ? { ...p, avatar_url: res(p.avatar_url) } : { id, nome: "Alguém", usuario: "" }; };
   const grupoDe = (g) => (g ? { ...g, capa_url: res(g.capa_url) } : g);
-  const exigir = () => { const u = uid(); if (!u) throw new Error("Entre na sua conta para continuar."); return u; };
+  const exigir = () => { if (localStorage.getItem(CHAVE) !== ultimo) carregar(); const u = uid(); if (!u) throw new Error("Entre na sua conta para continuar."); return u; };
   const membroGrupo = (g, u = uid()) => S.grupo_membros.some((m) => m.grupo_id === g && m.usuario_id === u);
   const grupoVisivel = (g) => { const x = S.grupos.find((y) => y.id === g); return x && (!x.privado || membroGrupo(g)); };
   const membroConv = (c, u = uid()) => S.conversa_membros.some((m) => m.conversa_id === c && m.usuario_id === u);
-  const notificar = (usuario_id, ator, tipo, extra = {}) => { if (usuario_id !== ator) S.notificacoes.push({ id: uuid(), usuario_id, ator, tipo, post_id: null, grupo_id: null, lida: false, criado_em: agora(), ...extra }); };
+  const notificar = (usuario_id, ator, tipo, extra = {}) => { if (usuario_id !== ator && !bloqueio(usuario_id, ator)) S.notificacoes.push({ id: uuid(), usuario_id, ator, tipo, post_id: null, grupo_id: null, lida: false, criado_em: agora(), ...extra }); };
+  const bloqueio = (a, b) => S.bloqueios.some((x) => (x.bloqueador === a && x.bloqueado === b) || (x.bloqueador === b && x.bloqueado === a));
+  const meBloqueou = (outro, eu = uid()) => S.bloqueios.some((x) => x.bloqueador === outro && x.bloqueado === eu);
+  const euBloqueei = (outro, eu = uid()) => S.bloqueios.some((x) => x.bloqueador === eu && x.bloqueado === outro);
+  const silenciei = (outro, eu = uid()) => S.silenciados.some((x) => x.quem === eu && x.silenciado === outro);
+  const ehMod = () => !!S.perfis.find((p) => p.id === uid())?.moderador;
+  const suspenso = (id) => !!S.perfis.find((p) => p.id === id)?.suspenso;
+  const verPerfil = (id) => id === uid() || ehMod() || (!suspenso(id) && !meBloqueou(id));
+  const verPost = (p) => p && (!p.grupo_id || grupoVisivel(p.grupo_id)) && (p.autor === uid() || ehMod() || (!p.oculto && !bloqueio(uid(), p.autor) && !suspenso(p.autor)));
+  const adminGrupo = (g, u = uid()) => S.grupo_membros.some((m) => m.grupo_id === g && m.usuario_id === u && m.papel === "admin");
+  const podeModerarPost = (p) => p && (ehMod() || p.autor === uid() || (p.grupo_id && adminGrupo(p.grupo_id)));
+  const naoSuspenso = () => { if (suspenso(uid())) throw new Error("Sua conta está suspensa pela moderação."); };
+  const verClarao = (c) => c && (c.autor === uid() || ehMod() || (c.expira_em > new Date().toISOString() && !c.oculto && !bloqueio(uid(), c.autor) && S.seguidores.some((s) => s.seguidor === uid() && s.seguido === c.autor)));
   const espera = (ms = 120) => new Promise((r) => setTimeout(r, ms));
   async function guardar(pasta, blob) { const path = `${pasta}/${uuid()}.${extensao(blob)}`; await guardarBlob(path, blob); return path; }
   async function postDe(p) {
     const eu = uid(), g = p.grupo_id ? S.grupos.find((x) => x.id === p.grupo_id) : null;
     return { id: p.id, autor: perfil(p.autor), grupo: g ? { id: g.id, nome: g.nome } : null, legenda: p.legenda, midia_tipo: p.midia_tipo, midia_url: await urlDe(p.midia_path), criado_em: p.criado_em,
-      curtidas: S.curtidas.filter((c) => c.post_id === p.id).length, comentarios: S.comentarios.filter((c) => c.post_id === p.id).length, curti: S.curtidas.some((c) => c.post_id === p.id && c.usuario_id === eu) };
+      curtidas: S.curtidas.filter((c) => c.post_id === p.id).length, comentarios: S.comentarios.filter((c) => c.post_id === p.id).length, curti: S.curtidas.some((c) => c.post_id === p.id && c.usuario_id === eu), oculto: !!p.oculto };
   }
   async function msgDe(m) { return { ...m, autor: perfil(m.autor), midia_url: await urlDe(m.midia_path) }; }
   function abrirDiretaSync(a, b) {
@@ -116,7 +141,8 @@ export function criarApiDemo() {
       let base = (usuario || email.split("@")[0]).toLowerCase().replace(/[^a-z0-9_.]/g, "").slice(0, 24); if (base.length < 3) base += "usr";
       let u = base, n = 0; while (S.perfis.some((p) => p.usuario === u)) u = base + ++n;
       const id = uuid();
-      S.usuarios.push({ id, email, senha }); S.perfis.push({ id, usuario: u, nome: (nome || u).slice(0, 60), bio: "", avatar_url: null, criado_em: agora() });
+      S.usuarios.push({ id, email, senha }); const primeira = !S.perfis.some((p) => !SEMENTES.includes(p.id));
+      S.perfis.push({ id, usuario: u, nome: (nome || u).slice(0, 60), bio: "", avatar_url: null, criado_em: agora(), moderador: primeira, suspenso: false });
       // para a demonstração não começar vazia: segue duas pessoas fictícias e recebe um oi
       for (const s of SEMENTES.slice(0, 2)) S.seguidores.push({ seguidor: id, seguido: s, criado_em: agora() });
       const c = abrirDiretaSync(id, SEMENTES[0]); inserirMensagem(c, SEMENTES[0], { texto: `Oi, ${(nome || u).split(" ")[0]}! Bem-vinda(o) à Clareira 💙` });
@@ -136,9 +162,9 @@ export function criarApiDemo() {
     async apagarTudoDemo() { localStorage.removeItem(CHAVE); localStorage.removeItem("clareira-demo-sessao"); sessionStorage.clear(); indexedDB.deleteDatabase("clareira-demo"); },
 
     async perfil(chave) {
-      const eu = exigir(); const p0 = S.perfis.find((x) => x.id === chave || x.usuario === chave); if (!p0) return null; const p = perfil(p0.id);
+      const eu = exigir(); const p0 = S.perfis.find((x) => x.id === chave || x.usuario === chave); if (!p0 || !verPerfil(p0.id)) return null; const p = perfil(p0.id);
       return { ...p, seguidores: S.seguidores.filter((s) => s.seguido === p.id).length, seguindo: S.seguidores.filter((s) => s.seguidor === p.id).length,
-        posts: S.posts.filter((x) => x.autor === p.id && !x.grupo_id).length, sigo: S.seguidores.some((s) => s.seguidor === eu && s.seguido === p.id), meSegue: S.seguidores.some((s) => s.seguidor === p.id && s.seguido === eu) };
+        posts: S.posts.filter((x) => x.autor === p.id && !x.grupo_id).length, sigo: S.seguidores.some((s) => s.seguidor === eu && s.seguido === p.id), meSegue: S.seguidores.some((s) => s.seguidor === p.id && s.seguido === eu), bloqueei: euBloqueei(p.id), silenciei: silenciei(p.id) };
     },
     async atualizarPerfil({ nome, usuario, bio, avatar }) {
       const eu = exigir(); await espera();
@@ -148,35 +174,35 @@ export function criarApiDemo() {
       if (avatar) { const path = await guardar(eu, avatar); await urlDe(path); p.avatar_url = "idb:" + path; }
       salvar(); return perfil(eu);
     },
-    async buscarPessoas(q) { const eu = exigir(); q = q.trim().toLowerCase(); if (!q) return []; return S.perfis.filter((p) => p.id !== eu && (p.nome.toLowerCase().includes(q) || p.usuario.includes(q))).slice(0, 30).map((p) => perfil(p.id)); },
-    async sugestoes() { const eu = exigir(); return S.perfis.filter((p) => p.id !== eu && !S.seguidores.some((s) => s.seguidor === eu && s.seguido === p.id)).slice(0, 12).map((p) => perfil(p.id)); },
-    async seguir(id) { const eu = exigir(); if (!S.seguidores.some((s) => s.seguidor === eu && s.seguido === id)) { S.seguidores.push({ seguidor: eu, seguido: id, criado_em: agora() }); notificar(id, eu, "seguiu"); salvar(); } },
+    async buscarPessoas(q) { const eu = exigir(); q = q.trim().toLowerCase(); if (!q) return []; return S.perfis.filter((p) => p.id !== eu && verPerfil(p.id) && (p.nome.toLowerCase().includes(q) || p.usuario.includes(q))).slice(0, 30).map((p) => perfil(p.id)); },
+    async sugestoes() { const eu = exigir(); return S.perfis.filter((p) => p.id !== eu && verPerfil(p.id) && !bloqueio(eu, p.id) && !S.seguidores.some((s) => s.seguidor === eu && s.seguido === p.id)).slice(0, 12).map((p) => perfil(p.id)); },
+    async seguir(id) { const eu = exigir(); if (bloqueio(eu, id)) throw new Error("Você não tem permissão para fazer isso."); if (!S.seguidores.some((s) => s.seguidor === eu && s.seguido === id)) { S.seguidores.push({ seguidor: eu, seguido: id, criado_em: agora() }); notificar(id, eu, "seguiu"); salvar(); } },
     async deixarDeSeguir(id) { const eu = exigir(); S.seguidores = S.seguidores.filter((s) => !(s.seguidor === eu && s.seguido === id)); salvar(); },
-    async conexoes(id, tipo) { exigir(); const l = tipo === "seguidores" ? S.seguidores.filter((s) => s.seguido === id).map((s) => s.seguidor) : S.seguidores.filter((s) => s.seguidor === id).map((s) => s.seguido); return l.map(perfil); },
+    async conexoes(id, tipo) { exigir(); const l = tipo === "seguidores" ? S.seguidores.filter((s) => s.seguido === id).map((s) => s.seguidor) : S.seguidores.filter((s) => s.seguidor === id).map((s) => s.seguido); return l.filter(verPerfil).map(perfil); },
 
     async feed({ antes = null, autor = null, grupo = null } = {}) {
       const eu = exigir(); await espera(60);
       const sigo = new Set(S.seguidores.filter((s) => s.seguidor === eu).map((s) => s.seguido)); const meus = new Set(S.grupo_membros.filter((m) => m.usuario_id === eu).map((m) => m.grupo_id));
-      const l = S.posts.filter((p) => (!antes || p.criado_em < antes) && (!p.grupo_id || grupoVisivel(p.grupo_id)) && (grupo ? p.grupo_id === grupo : autor ? p.autor === autor && !p.grupo_id : (!p.grupo_id && (p.autor === eu || sigo.has(p.autor))) || meus.has(p.grupo_id)))
+      const l = S.posts.filter((p) => (!antes || p.criado_em < antes) && verPost(p) && (p.autor === eu || !p.oculto) && (grupo || autor || !silenciei(p.autor)) && (grupo ? p.grupo_id === grupo : autor ? p.autor === autor && !p.grupo_id : (!p.grupo_id && (p.autor === eu || sigo.has(p.autor))) || meus.has(p.grupo_id)))
         .sort((a, b) => (a.criado_em < b.criado_em ? 1 : -1)).slice(0, 15);
       return Promise.all(l.map(postDe));
     },
-    async post(id) { exigir(); const p = S.posts.find((x) => x.id === id); return p && (!p.grupo_id || grupoVisivel(p.grupo_id)) ? postDe(p) : null; },
+    async post(id) { exigir(); const p = S.posts.find((x) => x.id === id); return verPost(p) ? postDe(p) : null; },
     async criarPost({ legenda, blob, tipo, grupoId }) {
-      const eu = exigir(); if (grupoId && !membroGrupo(grupoId)) throw new Error("Entre no grupo para postar nele.");
+      const eu = exigir(); naoSuspenso(); if (grupoId && !membroGrupo(grupoId)) throw new Error("Entre no grupo para postar nele.");
       if (!blob && !legenda?.trim()) throw new Error("Escreva algo ou escolha uma foto, vídeo ou áudio.");
       const midia_path = blob ? await guardar(eu, blob) : null; await espera(200);
       const p = { id: uuid(), autor: eu, grupo_id: grupoId || null, legenda: legenda || "", midia_tipo: blob ? tipo : null, midia_path, criado_em: agora() }; S.posts.push(p); salvar(); return p.id;
     },
-    async apagarPost(id) { const eu = exigir(); S.posts = S.posts.filter((p) => !(p.id === id && p.autor === eu)); salvar(); },
+    async apagarPost(id) { exigir(); const p = S.posts.find((x) => x.id === id); if (!p || !(p.autor === uid() || ehMod() || (p.grupo_id && adminGrupo(p.grupo_id)))) throw new Error("Você não pode apagar este post."); S.posts = S.posts.filter((x) => x.id !== id); salvar(); },
     async curtir(id, on) {
-      const eu = exigir(); const tem = S.curtidas.some((c) => c.post_id === id && c.usuario_id === eu);
+      const eu = exigir(); if (on && !verPost(S.posts.find((x) => x.id === id))) throw new Error("Você não tem permissão para fazer isso."); const tem = S.curtidas.some((c) => c.post_id === id && c.usuario_id === eu);
       if (on && !tem) { S.curtidas.push({ post_id: id, usuario_id: eu, criado_em: agora() }); const p = S.posts.find((x) => x.id === id); if (p) notificar(p.autor, eu, "curtida", { post_id: id }); }
       if (!on) S.curtidas = S.curtidas.filter((c) => !(c.post_id === id && c.usuario_id === eu)); salvar();
     },
-    async comentarios(postId) { exigir(); return S.comentarios.filter((c) => c.post_id === postId).sort((a, b) => (a.criado_em > b.criado_em ? 1 : -1)).map((c) => ({ ...c, autor: perfil(c.autor) })); },
-    async comentar(postId, texto) { const eu = exigir(); S.comentarios.push({ id: uuid(), post_id: postId, autor: eu, texto, criado_em: agora() }); const p = S.posts.find((x) => x.id === postId); if (p) notificar(p.autor, eu, "comentario", { post_id: postId }); salvar(); },
-    async apagarComentario(id) { const eu = exigir(); S.comentarios = S.comentarios.filter((c) => !(c.id === id && c.autor === eu)); salvar(); },
+    async comentarios(postId) { const eu = exigir(); if (!verPost(S.posts.find((x) => x.id === postId))) return []; return S.comentarios.filter((c) => c.post_id === postId && (c.autor === eu || (!c.oculto && !bloqueio(eu, c.autor) && !suspenso(c.autor)))).sort((a, b) => (a.criado_em > b.criado_em ? 1 : -1)).map((c) => ({ ...c, autor: perfil(c.autor) })); },
+    async comentar(postId, texto) { const eu = exigir(); naoSuspenso(); const pp = S.posts.find((x) => x.id === postId); if (!verPost(pp) || bloqueio(eu, pp.autor)) throw new Error("Você não tem permissão para fazer isso."); S.comentarios.push({ id: uuid(), post_id: postId, autor: eu, texto, criado_em: agora() }); const p = S.posts.find((x) => x.id === postId); if (p) notificar(p.autor, eu, "comentario", { post_id: postId }); salvar(); },
+    async apagarComentario(id) { const eu = exigir(); const c = S.comentarios.find((x) => x.id === id); if (!c || !(c.autor === eu || podeModerarPost(S.posts.find((p) => p.id === c.post_id)))) throw new Error("Você não pode apagar este comentário."); S.comentarios = S.comentarios.filter((x) => x.id !== id); salvar(); },
 
     async meusGrupos() { const eu = exigir(); return S.grupo_membros.filter((m) => m.usuario_id === eu).map((m) => ({ ...grupoDe(S.grupos.find((g) => g.id === m.grupo_id)), papel: m.papel, sou_membro: true })).filter((g) => g.id); },
     async explorarGrupos(q = "") { const eu = exigir(); q = q.trim().toLowerCase(); return S.grupos.filter((g) => !g.privado && !membroGrupo(g.id, eu) && (!q || g.nome.toLowerCase().includes(q))).map(grupoDe); },
@@ -195,20 +221,21 @@ export function criarApiDemo() {
       if (!membroGrupo(id)) { S.grupo_membros.push({ grupo_id: id, usuario_id: eu, papel: "membro", entrou_em: agora() }); const c = S.conversas.find((x) => x.grupo_id === id); if (c) S.conversa_membros.push({ conversa_id: c.id, usuario_id: eu, lida_em: atras(1e5) }); notificar(g.dono, eu, "grupo", { grupo_id: id }); salvar(); }
     },
     async sairGrupo(id) { const eu = exigir(); S.grupo_membros = S.grupo_membros.filter((m) => !(m.grupo_id === id && m.usuario_id === eu)); const c = S.conversas.find((x) => x.grupo_id === id); if (c) S.conversa_membros = S.conversa_membros.filter((m) => !(m.conversa_id === c.id && m.usuario_id === eu)); salvar(); },
-    async membrosGrupo(id) { exigir(); return S.grupo_membros.filter((m) => m.grupo_id === id).map((m) => ({ ...perfil(m.usuario_id), papel: m.papel })); },
+    async membrosGrupo(id) { exigir(); return S.grupo_membros.filter((m) => m.grupo_id === id && verPerfil(m.usuario_id)).map((m) => ({ ...perfil(m.usuario_id), papel: m.papel, dono: S.grupos.find((g) => g.id === id)?.dono === m.usuario_id })); },
 
     async conversas() {
       const eu = exigir();
       return S.conversa_membros.filter((m) => m.usuario_id === eu).map((cm) => {
         const c = S.conversas.find((x) => x.id === cm.conversa_id); if (!c) return null;
-        const ms = S.mensagens.filter((m) => m.conversa_id === c.id); const u = ms[ms.length - 1];
+        const ms = S.mensagens.filter((m) => m.conversa_id === c.id && (m.autor === eu || (!m.oculto && !euBloqueei(m.autor)))); const u = ms[ms.length - 1];
         if (c.tipo === "direta" && !u) return null;
+        if (c.tipo === "direta") { const o = S.conversa_membros.find((m) => m.conversa_id === c.id && m.usuario_id !== eu)?.usuario_id; if (bloqueio(eu, o) || !verPerfil(o)) return null; }
         const g = c.grupo_id ? S.grupos.find((x) => x.id === c.grupo_id) : null; const outro = c.tipo === "direta" ? perfil(S.conversa_membros.find((m) => m.conversa_id === c.id && m.usuario_id !== eu)?.usuario_id) : null;
         return { id: c.id, tipo: c.tipo, titulo: g ? g.nome : outro.nome, foto: g ? { nome: g.nome, avatar_url: res(g.capa_url) } : outro, grupo_id: c.grupo_id, outro_id: outro?.id,
           ultima: u ? { texto: u.texto, midia_tipo: u.midia_tipo, minha: u.autor === eu } : null, ultima_em: u?.criado_em || c.ultima_em, nao_lidas: ms.filter((m) => m.autor !== eu && m.criado_em > cm.lida_em).length };
       }).filter(Boolean).sort((a, b) => (a.ultima_em < b.ultima_em ? 1 : -1));
     },
-    async abrirDireta(outroId) { const eu = exigir(); if (outroId === eu) throw new Error("pessoa inválida"); const id = abrirDiretaSync(eu, outroId); salvar(false); return id; },
+    async abrirDireta(outroId) { const eu = exigir(); if (outroId === eu) throw new Error("pessoa inválida"); if (bloqueio(eu, outroId)) throw new Error("Não é possível conversar com essa pessoa."); const id = abrirDiretaSync(eu, outroId); salvar(false); return id; },
     async conversaDoGrupo(grupoId) { exigir(); return S.conversas.find((c) => c.grupo_id === grupoId)?.id || null; },
     async conversa(id) {
       const eu = exigir(); const c = S.conversas.find((x) => x.id === id); if (!c || !membroConv(id)) return null;
@@ -216,23 +243,108 @@ export function criarApiDemo() {
       if (c.tipo === "grupo") { const g = S.grupos.find((x) => x.id === c.grupo_id); return { id, tipo: "grupo", titulo: g?.nome, foto: { nome: g?.nome, avatar_url: res(g?.capa_url) }, grupo_id: c.grupo_id, membros }; }
       const outro = membros.find((p) => p.id !== eu); return { id, tipo: "direta", titulo: outro?.nome, foto: outro, outro, membros };
     },
-    async mensagens(convId) { exigir(); if (!membroConv(convId)) return []; return Promise.all(S.mensagens.filter((m) => m.conversa_id === convId).slice(-60).map(msgDe)); },
+    async mensagens(convId) { const eu = exigir(); if (!membroConv(convId)) return []; return Promise.all(S.mensagens.filter((m) => m.conversa_id === convId && (m.autor === eu || (!m.oculto && !euBloqueei(m.autor)))).slice(-60).map(msgDe)); },
     async enviarMensagem(convId, { texto = "", blob = null, tipo = null }) {
-      const eu = exigir(); if (!membroConv(convId)) throw new Error("Você não participa dessa conversa.");
+      const eu = exigir(); if (!membroConv(convId)) throw new Error("Você não participa dessa conversa."); naoSuspenso();
+      const cv = S.conversas.find((x) => x.id === convId); if (cv?.tipo === "direta" && S.conversa_membros.some((m) => m.conversa_id === convId && m.usuario_id !== eu && bloqueio(eu, m.usuario_id))) throw new Error("Não é possível conversar com essa pessoa.");
       const midia_path = blob ? await guardar(convId, blob) : null; carregar();
       const m = inserirMensagem(convId, eu, { texto, midia_tipo: blob ? tipo : null, midia_path }); salvar(); respostaSimulada(convId); return msgDe(m);
     },
     async marcarLida(convId) { const eu = uid(); const cm = S.conversa_membros.find((x) => x.conversa_id === convId && x.usuario_id === eu); if (cm) { cm.lida_em = agora(); salvar(); } },
     assinarMensagens(convId, cb) {
       let visto = new Set(S.mensagens.filter((m) => m.conversa_id === convId).map((m) => m.id));
-      const f = async () => { for (const m of S.mensagens.filter((x) => x.conversa_id === convId && !visto.has(x.id))) { visto.add(m.id); cb(await msgDe(m)); } };
+      const f = async () => { for (const m of S.mensagens.filter((x) => x.conversa_id === convId && !visto.has(x.id) && !x.oculto && !euBloqueei(x.autor))) { visto.add(m.id); cb(await msgDe(m)); } };
       ouvintes.add(f); return () => ouvintes.delete(f);
     },
     assinarGeral(cb) { const f = () => cb("mudou"); ouvintes.add(f); return () => ouvintes.delete(f); },
 
+    // ---------- segurança ----------
+    async denunciar({ tipo, id, motivo, detalhe = "" }) {
+      const eu = exigir(); await espera(150); let alvo = null;
+      if (tipo === "post") { const p = S.posts.find((x) => x.id === id); if (verPost(p)) alvo = { autor: p.autor, t: p.legenda, mt: p.midia_tipo, mp: p.midia_path }; }
+      else if (tipo === "comentario") { const c = S.comentarios.find((x) => x.id === id); if (c && verPost(S.posts.find((p) => p.id === c.post_id))) alvo = { autor: c.autor, t: c.texto, post_id: c.post_id }; }
+      else if (tipo === "mensagem") { const m = S.mensagens.find((x) => x.id === id); if (m && membroConv(m.conversa_id)) alvo = { autor: m.autor, t: m.texto, mt: m.midia_tipo, mp: m.midia_path }; }
+      else if (tipo === "perfil") { const p = S.perfis.find((x) => x.id === id); if (p && verPerfil(id)) alvo = { autor: p.id, t: `${p.nome} (@${p.usuario}) ${p.bio || ""}`, mt: p.avatar_url ? "foto" : null, mp: p.avatar_url }; }
+      else if (tipo === "clarao") { const c = S.claroes.find((x) => x.id === id); if (verClarao(c)) alvo = { autor: c.autor, t: c.legenda, mt: c.midia_tipo, mp: c.midia_path }; }
+      if (!alvo) throw new Error("Conteúdo não encontrado.");
+      if (alvo.autor === eu) throw new Error("Você não pode denunciar o seu próprio conteúdo.");
+      if (S.denuncias.some((d) => d.denunciante === eu && d.alvo_tipo === tipo && d.alvo_id === id)) throw new Error("Você já denunciou isso. Obrigado!");
+      S.denuncias.push({ id: uuid(), denunciante: eu, alvo_tipo: tipo, alvo_id: id, alvo_autor: alvo.autor, motivo, detalhe: (detalhe || "").slice(0, 500), trecho: (alvo.t || "").slice(0, 1000), midia_tipo: alvo.mt || null, midia_path: alvo.mp || null, post_id: alvo.post_id || null, status: "aberta", acao: null, criado_em: agora() });
+      salvar();
+    },
+    async bloquear(id) {
+      const eu = exigir(); if (id === eu || euBloqueei(id)) return;
+      S.bloqueios.push({ bloqueador: eu, bloqueado: id, criado_em: agora() });
+      S.seguidores = S.seguidores.filter((s) => !((s.seguidor === eu && s.seguido === id) || (s.seguidor === id && s.seguido === eu))); salvar();
+    },
+    async desbloquear(id) { const eu = exigir(); S.bloqueios = S.bloqueios.filter((x) => !(x.bloqueador === eu && x.bloqueado === id)); salvar(); },
+    async bloqueados() { const eu = exigir(); return S.bloqueios.filter((x) => x.bloqueador === eu).map((x) => perfil(x.bloqueado)); },
+    async silenciar(id) { const eu = exigir(); if (!silenciei(id)) { S.silenciados.push({ quem: eu, silenciado: id, criado_em: agora() }); salvar(); } },
+    async dessilenciar(id) { const eu = exigir(); S.silenciados = S.silenciados.filter((x) => !(x.quem === eu && x.silenciado === id)); salvar(); },
+    async silenciados() { const eu = exigir(); return S.silenciados.filter((x) => x.quem === eu).map((x) => perfil(x.silenciado)); },
+
+    // ---------- moderação ----------
+    async filaModeracao(aba = "abertas") {
+      exigir(); if (!ehMod()) return [];
+      const l = S.denuncias.filter((d) => (aba === "abertas") === (d.status === "aberta")).sort((a, b) => (a.criado_em < b.criado_em ? 1 : -1)).slice(0, 100);
+      return Promise.all(l.map(async (d) => ({ ...d, denunciante: perfil(d.denunciante), alvo_autor: d.alvo_autor ? perfil(d.alvo_autor) : null, midia_url: !d.midia_path ? null : d.alvo_tipo === "perfil" ? perfil(d.alvo_id).avatar_url : await urlDe(d.midia_path) })));
+    },
+    async moderar(id, acao) {
+      exigir(); if (!ehMod()) throw new Error("Só a moderação pode fazer isso.");
+      const d = S.denuncias.find((x) => x.id === id); if (!d) throw new Error("Denúncia não encontrada.");
+      if (acao === "ocultar" || acao === "restaurar") {
+        const v = acao === "ocultar"; const col = { post: S.posts, comentario: S.comentarios, mensagem: S.mensagens, clarao: S.claroes }[d.alvo_tipo];
+        if (col) { const x = col.find((y) => y.id === d.alvo_id); if (x) x.oculto = v; } else { const p = S.perfis.find((y) => y.id === d.alvo_id); if (p) p.suspenso = v; }
+      } else if (acao === "suspender") { const p = S.perfis.find((y) => y.id === d.alvo_autor); if (p) p.suspenso = true; }
+      else if (acao !== "descartar") throw new Error("Ação inválida.");
+      for (const x of S.denuncias) if (x.alvo_tipo === d.alvo_tipo && x.alvo_id === d.alvo_id && (x.status === "aberta" || x.id === d.id)) Object.assign(x, { status: acao === "descartar" ? "descartada" : "resolvida", acao, resolvida_por: uid(), resolvida_em: agora() });
+      salvar();
+    },
+
+    // ---------- admin de grupo ----------
+    async editarGrupo(id, { nome, descricao, privado, capa }) {
+      exigir(); if (!adminGrupo(id)) throw new Error("Só admins editam o grupo."); if ((nome || "").trim().length < 2) throw new Error("Dê um nome ao grupo (pelo menos 2 letras).");
+      const g = S.grupos.find((x) => x.id === id); Object.assign(g, { nome: nome.trim(), descricao: descricao || "", privado: !!privado });
+      if (capa) { const path = await guardar(uid(), capa); await urlDe(path); g.capa_url = "idb:" + path; } salvar();
+    },
+    async removerMembro(g, u) {
+      exigir(); const gr = S.grupos.find((x) => x.id === g); if (!adminGrupo(g) || gr?.dono === u) throw new Error("Não foi possível remover essa pessoa.");
+      S.grupo_membros = S.grupo_membros.filter((m) => !(m.grupo_id === g && m.usuario_id === u)); const c = S.conversas.find((x) => x.grupo_id === g);
+      if (c) S.conversa_membros = S.conversa_membros.filter((m) => !(m.conversa_id === c.id && m.usuario_id === u)); salvar();
+    },
+    async definirPapel(g, u, papel) {
+      exigir(); const gr = S.grupos.find((x) => x.id === g); const m = S.grupo_membros.find((x) => x.grupo_id === g && x.usuario_id === u);
+      if (!adminGrupo(g) || !m || gr?.dono === u) throw new Error("Não foi possível mudar o papel."); m.papel = papel; salvar();
+    },
+    async adicionarMembro(g, u) {
+      exigir(); if (!adminGrupo(g)) throw new Error("Só admins adicionam pessoas."); if (membroGrupo(g, u)) return;
+      S.grupo_membros.push({ grupo_id: g, usuario_id: u, papel: "membro", entrou_em: agora() }); const c = S.conversas.find((x) => x.grupo_id === g);
+      if (c) S.conversa_membros.push({ conversa_id: c.id, usuario_id: u, lida_em: atras(1e5) }); salvar();
+    },
+
+    // ---------- Clarões (24 h) ----------
+    async claroes() {
+      const eu = exigir(); const agoraIso = new Date().toISOString(); const por = new Map();
+      for (const c of S.claroes.filter((x) => x.expira_em > agoraIso && verClarao(x) && (x.autor === eu || !x.oculto)).sort((a, b) => (a.criado_em > b.criado_em ? 1 : -1))) {
+        if (!por.has(c.autor)) por.set(c.autor, { autor: perfil(c.autor), itens: [] });
+        por.get(c.autor).itens.push({ id: c.id, midia_tipo: c.midia_tipo, midia_url: await urlDe(c.midia_path), legenda: c.legenda, criado_em: c.criado_em, expira_em: c.expira_em, visto: c.autor === eu || S.clarao_vistas.some((v) => v.clarao_id === c.id && v.usuario_id === eu) });
+      }
+      return [...por.values()].map((g) => ({ ...g, novos: g.itens.some((i) => !i.visto) })).sort((a, b) => (a.autor.id === eu ? -1 : b.autor.id === eu ? 1 : b.novos - a.novos || (a.itens.at(-1).criado_em < b.itens.at(-1).criado_em ? 1 : -1)));
+    },
+    async criarClarao({ blob, tipo, legenda = "" }) {
+      const eu = exigir(); naoSuspenso(); if (!blob) throw new Error("Escolha uma foto, vídeo ou áudio para o Clarão.");
+      const midia_path = await guardar(eu, blob); const id = uuid(); const t = agora();
+      S.claroes.push({ id, autor: eu, midia_tipo: tipo, midia_path, legenda: (legenda || "").slice(0, 200), criado_em: t, expira_em: new Date(new Date(t).getTime() + 864e5).toISOString(), oculto: false });
+      salvar(); return id;
+    },
+    async verClarao(id) { const eu = exigir(); const c = S.claroes.find((x) => x.id === id); if (!verClarao(c) || c.autor === eu || S.clarao_vistas.some((v) => v.clarao_id === id && v.usuario_id === eu)) return; S.clarao_vistas.push({ clarao_id: id, usuario_id: eu, visto_em: agora() }); salvar(false); },
+    async vistasClarao(id) { const eu = exigir(); const c = S.claroes.find((x) => x.id === id); if (!c || c.autor !== eu) return []; return S.clarao_vistas.filter((v) => v.clarao_id === id).sort((a, b) => (a.visto_em < b.visto_em ? 1 : -1)).map((v) => ({ ...perfil(v.usuario_id), visto_em: v.visto_em })); },
+    async apagarClarao(id) { const eu = exigir(); const c = S.claroes.find((x) => x.id === id); if (!c || !(c.autor === eu || ehMod())) throw new Error("Você não pode apagar este Clarão."); S.claroes = S.claroes.filter((x) => x.id !== id); S.clarao_vistas = S.clarao_vistas.filter((v) => v.clarao_id !== id); salvar(); },
+
+
     async notificacoes() {
       const eu = exigir();
-      return Promise.all(S.notificacoes.filter((n) => n.usuario_id === eu).sort((a, b) => (a.criado_em < b.criado_em ? 1 : -1)).slice(0, 60).map(async (n) => {
+      return Promise.all(S.notificacoes.filter((n) => n.usuario_id === eu && verPerfil(n.ator)).sort((a, b) => (a.criado_em < b.criado_em ? 1 : -1)).slice(0, 60).map(async (n) => {
         const p = n.post_id ? S.posts.find((x) => x.id === n.post_id) : null; const g = n.grupo_id ? S.grupos.find((x) => x.id === n.grupo_id) : null;
         return { ...n, ator: perfil(n.ator), post: p ? { legenda: p.legenda, midia_tipo: p.midia_tipo, midia_url: await urlDe(p.midia_path) } : null, grupo: g ? { nome: g.nome } : null };
       }));
