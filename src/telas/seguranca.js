@@ -65,7 +65,7 @@ export async function telaBloqueados() {
 let abaMod = "abertas";
 export async function telaModeracao() {
   if (!api.eu()?.moderador) return { html: `${topo("Moderação", { voltar: "#/ajustes" })}${vazio("shield", "Só para a moderação", "Esta área aparece para quem faz parte da equipe de moderação.")}` };
-  const l = await api.filaModeracao(abaMod);
+  const [l, revs] = await Promise.all([api.filaModeracao(abaMod), api.revisoes("abertas").catch(() => [])]);
   const card = (d) => `<article class="cartao den" data-den="${d.id}">
     <div class="linha" style="min-height:0">${av(d.alvo_autor || {}, 40)}<span class="meio"><b>${esc(d.alvo_autor?.nome || "Alguém")}</b><small>${esc(NOME_TIPO[d.alvo_tipo])} · ${tempo(d.criado_em)}</small></span>
       <span class="tag ${d.status === "aberta" ? "alerta" : ""}">${d.status === "aberta" ? "aberta" : d.acao === "descartar" ? "descartada" : d.acao === "restaurar" ? "restaurado" : "ocultado"}</span></div>
@@ -81,6 +81,7 @@ export async function telaModeracao() {
         : d.acao === "ocultar" ? `<button class="btn sm suave" data-a="moderar" data-id="${d.id}" data-acao="restaurar">Restaurar</button>` : ""}</div>
     </div></article>`;
   return { nav: "perfil", semBarra: true, html: `${topo("Moderação", { voltar: "#/ajustes" })}
+    <a class="pf-painel" href="#/revisoes">${icon("shield")}<span><b>Pedidos de revisão</b><small>${revs.length ? `${revs.length} ${revs.length === 1 ? "conta suspensa pediu" : "contas suspensas pediram"} revisão` : "Contas suspensas que pediram revisão"}</small></span>${revs.length ? `<span class="nbadge">${revs.length}</span>` : ""}</a>
     <div class="chips">${[["abertas", "Abertas"], ["resolvidas", "Resolvidas"]].map(([k, t]) => `<button class="chip ${abaMod === k ? "on" : ""}" data-a="abaMod" data-k="${k}">${t}</button>`).join("")}</div>
     <div id="fila">${l.map(card).join("") || vazio("shield", abaMod === "abertas" ? "Nenhuma denúncia aberta" : "Nada resolvido ainda", abaMod === "abertas" ? "Quando alguém denunciar um post, comentário, mensagem, perfil ou Clarão, aparece aqui." : "As denúncias analisadas ficam guardadas aqui.")}</div>
     ${api.modo === "demo" ? `<p class="dica pad" style="padding-bottom:24px">Modo demonstração: a primeira conta criada neste aparelho faz parte da moderação. No app de verdade, a moderação é ligada pelo dono do projeto no Supabase.</p>` : ""}`,
