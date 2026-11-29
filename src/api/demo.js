@@ -1,6 +1,8 @@
 // Adaptador de DEMONSTRAÇÃO: funciona sem servidor, guardando tudo só neste aparelho (localStorage + IndexedDB).
 // Mesmas funções do adaptador Supabase, para testar o app inteiro antes de conectar o banco de verdade.
 import { extensao } from "../midia.js";
+import { validarEnquete } from "./regras.js";
+import { carregarCidades } from "../cidades.js";
 
 const CHAVE = "clareira-demo-v1";
 const BASE = (import.meta.env?.BASE_URL || "/") + "demo/";
@@ -74,6 +76,17 @@ function semearEncontros(s) {
   s.encontro_presencas = [{ encontro_id: a.id, usuario_id: "d0000000-0000-4000-8000-000000000005", resposta: "vou", criado_em: atras(300) }, { encontro_id: b.id, usuario_id: "d0000000-0000-4000-8000-000000000002", resposta: "talvez", criado_em: atras(200) }];
   s.encontro_comentarios = [{ id: crypto.randomUUID(), encontro_id: a.id, autor: "d0000000-0000-4000-8000-000000000005", texto: "Levo minhas goivas novas!", criado_em: atras(250) }];
 }
+// v0.5: cidades das pessoas fictícias, posts marcados com cidade, uma enquete e o selo de verificado
+function semearV05(s) {
+  const C = { "d0000000-0000-4000-8000-000000000003": 2611606, "d0000000-0000-4000-8000-000000000002": 2609600, "d0000000-0000-4000-8000-000000000005": 2611606, "d0000000-0000-4000-8000-000000000004": 2604106 };
+  for (const p of s.perfis) if (C[p.id]) p.cidade_id = C[p.id];
+  const nina = s.perfis.find((p) => p.id === "d0000000-0000-4000-8000-000000000003"); if (nina) nina.verificado = true;
+  for (const p of s.posts) if (!p.grupo_id && !p.lampejo && C[p.autor]) p.cidade_id = C[p.autor];
+  const e = { id: crypto.randomUUID(), autor: "d0000000-0000-4000-8000-000000000005", grupo_id: null, legenda: "Qual o melhor dia pra feira de troca de livros no Recife? 📚", midia_tipo: null, midia_path: null, criado_em: atras(45), oculto: false, extras: [], cidade_id: 2611606 };
+  s.posts.push(e); s.enquetes.push({ post_id: e.id, opcoes: ["Sábado de manhã", "Domingo à tarde", "Sexta à noite"], fecha_em: new Date(Date.now() + 3 * 864e5).toISOString(), criado_em: e.criado_em });
+  s.enquete_votos.push({ post_id: e.id, usuario_id: "d0000000-0000-4000-8000-000000000003", opcao: 0 }, { post_id: e.id, usuario_id: "d0000000-0000-4000-8000-000000000002", opcao: 0 }, { post_id: e.id, usuario_id: "d0000000-0000-4000-8000-000000000004", opcao: 1 });
+  for (const x of s.encontros || []) if (x.cidade === "Recife") x.cidade_id = 2611606;
+}
 const SEMENTES = ["d0000000-0000-4000-8000-000000000003", "d0000000-0000-4000-8000-000000000002", "d0000000-0000-4000-8000-000000000005", "d0000000-0000-4000-8000-000000000004"];
 const RESPOSTAS = ["Que legal! 😄", "Combinado!", "Hahaha, adorei", "Vamos sim!", "Me conta mais 👀", "Boa ideia!"];
 
@@ -82,9 +95,10 @@ export function criarApiDemo() {
   const carregar = () => {
     try { ultimo = localStorage.getItem(CHAVE); S = JSON.parse(ultimo); } catch { S = null; }
     if (!S) { S = semente(); salvar(false); }
-    for (const k of ["bloqueios", "silenciados", "denuncias", "claroes", "clarao_vistas", "post_vistas", "salvos", "pedidos_seguir", "reposts", "marcacoes", "perfil_visitas", "destaques", "destaque_itens", "encontros", "encontro_presencas", "encontro_comentarios", "revisoes", "push_inscricoes"]) S[k] ||= [];
+    for (const k of ["bloqueios", "silenciados", "denuncias", "claroes", "clarao_vistas", "post_vistas", "salvos", "pedidos_seguir", "reposts", "marcacoes", "perfil_visitas", "destaques", "destaque_itens", "encontros", "encontro_presencas", "encontro_comentarios", "revisoes", "push_inscricoes", "enquetes", "enquete_votos"]) S[k] ||= [];
     S.privados ||= {};
     if (!S.encontrosSemeados) { semearEncontros(S); S.encontrosSemeados = true; localStorage.setItem(CHAVE, (ultimo = JSON.stringify(S))); }
+    if (!S.v05Semeado) { semearV05(S); S.v05Semeado = true; localStorage.setItem(CHAVE, (ultimo = JSON.stringify(S))); }
     if (!S.lampejosSemeados) { semearLampejos(S); S.lampejosSemeados = true; localStorage.setItem(CHAVE, (ultimo = JSON.stringify(S))); }
     // Clarões fictícios: se os da demonstração venceram, nascem outros (para sempre ter algo no topo do Início)
     const vivos = S.claroes.some((c) => SEMENTES.includes(c.autor) && c.expira_em > new Date().toISOString());
@@ -135,13 +149,25 @@ export function criarApiDemo() {
       curtidas: S.curtidas.filter((c) => c.post_id === p.id).length, comentarios: S.comentarios.filter((c) => c.post_id === p.id).length, curti: S.curtidas.some((c) => c.post_id === p.id && c.usuario_id === eu), oculto: !!p.oculto,
       lampejo: !!p.lampejo, duracao: p.duracao || null, vistas: p.vistas || 0, salvei: S.salvos.some((x) => x.post_id === p.id && x.usuario_id === eu), sigo: S.seguidores.some((x) => x.seguidor === eu && x.seguido === p.autor),
       extras: await Promise.all((p.extras || []).map(urlDe)), reposts: S.reposts.filter((x) => x.post_id === p.id).length, repostei: S.reposts.some((x) => x.post_id === p.id && x.usuario_id === eu),
-      marcados: S.marcacoes.filter((x) => x.post_id === p.id).map((x) => perfil(x.usuario_id)) };
+      marcados: S.marcacoes.filter((x) => x.post_id === p.id).map((x) => perfil(x.usuario_id)), cidade_id: p.cidade_id || null, transcricao: p.transcricao || null, enquete: enqueteDe(p.id) };
+  }
+  function enqueteDe(id) {
+    const e = S.enquetes.find((x) => x.post_id === id); if (!e) return null;
+    const vs = S.enquete_votos.filter((x) => x.post_id === id); const votos = e.opcoes.map((_, i) => vs.filter((v) => v.opcao === i).length);
+    return { opcoes: e.opcoes, fecha_em: e.fecha_em, votos, total: vs.length, meu: vs.find((v) => v.usuario_id === uid())?.opcao ?? null };
+  }
+  // escopo do feed: "cidade" (a minha), "regiao" (região imediata do IBGE) ou "brasil" (todos os posts com cidade)
+  async function filtroEscopo(escopo) {
+    const eu = S.perfis.find((x) => x.id === uid()); if (escopo !== "brasil" && !eu?.cidade_id) return () => false;
+    if (escopo === "cidade") return (p) => p.cidade_id === eu.cidade_id;
+    if (escopo === "regiao") { const { porId } = await carregarCidades(); const r = porId.get(eu.cidade_id)?.regiao; return (p) => !!p.cidade_id && porId.get(p.cidade_id)?.regiao === r; }
+    return (p) => !!p.cidade_id;
   }
   const verEncontro = (e) => e && (e.autor === uid() || ehMod() || (!suspenso(e.autor) && !bloqueio(uid(), e.autor) && (e.grupo_id ? grupoVisivel(e.grupo_id) : verAutor(e.autor))));
   async function encontroDe(e) {
     const ps = S.encontro_presencas.filter((x) => x.encontro_id === e.id); const g = e.grupo_id ? S.grupos.find((x) => x.id === e.grupo_id) : null;
     return { id: e.id, titulo: e.titulo, descricao: e.descricao, capa_url: await urlDe(e.capa_path), inicio: e.inicio, fim: e.fim, local: e.local, cidade: e.cidade, link: e.link, cancelado: !!e.cancelado,
-      grupo: g ? { id: g.id, nome: g.nome } : null, vou: ps.filter((x) => x.resposta === "vou").length, talvez: ps.filter((x) => x.resposta === "talvez").length, minha: ps.find((x) => x.usuario_id === uid())?.resposta || null, autor: perfil(e.autor) };
+      grupo: g ? { id: g.id, nome: g.nome } : null, vou: ps.filter((x) => x.resposta === "vou").length, talvez: ps.filter((x) => x.resposta === "talvez").length, minha: ps.find((x) => x.usuario_id === uid())?.resposta || null, autor: perfil(e.autor), cidade_id: e.cidade_id || null };
   }
   async function msgDe(m) { return { ...m, autor: perfil(m.autor), midia_url: await urlDe(m.midia_path) }; }
   function abrirDiretaSync(a, b) {
@@ -150,7 +176,7 @@ export function criarApiDemo() {
     return c.id;
   }
   function inserirMensagem(conversa_id, autor, dados) {
-    const m = { id: uuid(), conversa_id, autor, texto: dados.texto || "", midia_tipo: dados.midia_tipo || null, midia_path: dados.midia_path || null, criado_em: agora() };
+    const m = { id: uuid(), conversa_id, autor, texto: dados.texto || "", midia_tipo: dados.midia_tipo || null, midia_path: dados.midia_path || null, transcricao: dados.transcricao || null, criado_em: agora() };
     S.mensagens.push(m); const c = S.conversas.find((x) => x.id === conversa_id); if (c) c.ultima_em = m.criado_em;
     const cm = S.conversa_membros.find((x) => x.conversa_id === conversa_id && x.usuario_id === autor); if (cm) cm.lida_em = m.criado_em;
     return m;
@@ -167,7 +193,7 @@ export function criarApiDemo() {
     modo: "demo",
     async sessao() { const u = uid(); if (!u) return null; return { user: { id: u, email: S.usuarios.find((x) => x.id === u)?.email } }; },
     aoMudarSessao() { return () => {}; },
-    async cadastrar({ email, senha, nome, usuario }) {
+    async cadastrar({ email, senha, nome, usuario, cidadeId = null }) {
       await espera(); email = email.trim().toLowerCase();
       if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error("Digite um e-mail válido.");
       if ((senha || "").length < 6) throw new Error("A senha precisa ter pelo menos 6 caracteres.");
@@ -176,7 +202,7 @@ export function criarApiDemo() {
       let u = base, n = 0; while (S.perfis.some((p) => p.usuario === u)) u = base + ++n;
       const id = uuid();
       S.usuarios.push({ id, email, senha }); const primeira = !S.perfis.some((p) => !SEMENTES.includes(p.id));
-      S.perfis.push({ id, usuario: u, nome: (nome || u).slice(0, 60), bio: "", avatar_url: null, criado_em: agora(), moderador: primeira, suspenso: false });
+      S.perfis.push({ id, usuario: u, nome: (nome || u).slice(0, 60), bio: "", avatar_url: null, criado_em: agora(), moderador: primeira, suspenso: false, verificado: false, cidade_id: cidadeId ? Number(cidadeId) : null });
       // para a demonstração não começar vazia: segue duas pessoas fictícias e recebe um oi
       for (const s of SEMENTES.slice(0, 2)) S.seguidores.push({ seguidor: id, seguido: s, criado_em: agora() });
       const c = abrirDiretaSync(id, SEMENTES[0]); inserirMensagem(c, SEMENTES[0], { texto: `Oi, ${(nome || u).split(" ")[0]}! Bem-vinda(o) à Clareira 💙` });
@@ -201,7 +227,7 @@ export function criarApiDemo() {
         posts: S.posts.filter((x) => x.autor === p.id && !x.grupo_id).length, sigo: S.seguidores.some((s) => s.seguidor === eu && s.seguido === p.id), meSegue: S.seguidores.some((s) => s.seguidor === p.id && s.seguido === eu), bloqueei: euBloqueei(p.id), silenciei: silenciei(p.id),
         nota: notaViva(p0), podeVer: verAutor(p.id), pedidoEnviado: S.pedidos_seguir.some((x) => x.solicitante === eu && x.alvo === p.id), pedidos: p.id === eu ? S.pedidos_seguir.filter((x) => x.alvo === eu).length : 0 };
     },
-    async atualizarPerfil({ nome, usuario, bio, avatar, localizacao, site, whatsapp, privado: priv, nascimento, genero }) {
+    async atualizarPerfil({ nome, usuario, bio, avatar, localizacao, site, whatsapp, privado: priv, nascimento, genero, cidadeId }) {
       const eu = exigir(); await espera();
       if (!/^[a-z0-9_.]{3,30}$/.test(usuario)) throw new Error("Usuário: use 3 a 30 letras minúsculas, números, ponto ou _.");
       if (S.perfis.some((p) => p.usuario === usuario && p.id !== eu)) throw new Error("Esse nome de usuário já está em uso.");
@@ -209,6 +235,7 @@ export function criarApiDemo() {
       if (nascimento && (new Date(nascimento) > new Date(Date.now() - 13 * 365.25 * 864e5))) throw new Error("Você precisa ter pelo menos 13 anos.");
       const p = S.perfis.find((x) => x.id === eu); Object.assign(p, { nome: nome.slice(0, 60), usuario, bio: (bio || "").slice(0, 160) });
       for (const [k, v] of Object.entries({ localizacao, site, whatsapp })) if (v !== undefined) p[k] = String(v).slice(0, k === "site" ? 200 : 60);
+      if (cidadeId !== undefined) p.cidade_id = cidadeId ? Number(cidadeId) : null;
       if (priv !== undefined) { if (p.privado && !priv) { S.pedidos_seguir.filter((x) => x.alvo === eu).forEach((x) => { if (!sigoA(eu, x.solicitante)) S.seguidores.push({ seguidor: x.solicitante, seguido: eu, criado_em: agora() }); }); S.pedidos_seguir = S.pedidos_seguir.filter((x) => x.alvo !== eu); } p.privado = !!priv; }
       if (nascimento !== undefined || genero !== undefined) S.privados[eu] = { ...(S.privados[eu] || { config: {} }), nascimento: nascimento || null, genero: genero || null };
       if (avatar) { const path = await guardar(eu, avatar); await urlDe(path); p.avatar_url = "idb:" + path; }
@@ -247,8 +274,12 @@ export function criarApiDemo() {
     async deixarDeSeguir(id) { const eu = exigir(); S.seguidores = S.seguidores.filter((s) => !(s.seguidor === eu && s.seguido === id)); salvar(); },
     async conexoes(id, tipo) { exigir(); const l = tipo === "seguidores" ? S.seguidores.filter((s) => s.seguido === id).map((s) => s.seguidor) : S.seguidores.filter((s) => s.seguidor === id).map((s) => s.seguido); return l.filter(verPerfil).map(perfil); },
 
-    async feed({ antes = null, autor = null, grupo = null, salvos = false, repostou = null, marcado = null } = {}) {
+    async feed({ antes = null, autor = null, grupo = null, salvos = false, repostou = null, marcado = null, escopo = null } = {}) {
       const eu = exigir(); await espera(60);
+      if (escopo) {
+        const f = await filtroEscopo(escopo);
+        return Promise.all(S.posts.filter((p) => !p.grupo_id && !p.lampejo && f(p) && (!antes || p.criado_em < antes) && verPost(p) && (p.autor === eu || !p.oculto) && !silenciei(p.autor)).sort((a, b) => (a.criado_em < b.criado_em ? 1 : -1)).slice(0, 15).map(postDe));
+      }
       if (salvos || repostou || marcado) {
         const ids = salvos ? S.salvos.filter((x) => x.usuario_id === eu).map((x) => x.post_id) : repostou ? S.reposts.filter((x) => x.usuario_id === repostou).map((x) => x.post_id) : S.marcacoes.filter((x) => x.usuario_id === marcado).map((x) => x.post_id);
         const set = new Set(ids); return Promise.all(S.posts.filter((p) => set.has(p.id) && verPost(p) && (!antes || p.criado_em < antes)).sort((a, b) => (a.criado_em < b.criado_em ? 1 : -1)).slice(0, 15).map(postDe));
@@ -259,12 +290,14 @@ export function criarApiDemo() {
       return Promise.all(l.map(postDe));
     },
     async post(id) { exigir(); const p = S.posts.find((x) => x.id === id); return verPost(p) ? postDe(p) : null; },
-    async criarPost({ legenda, blob, tipo, grupoId, lampejo = false, duracao = null, extras = [], marcados = [] }) {
+    async criarPost({ legenda, blob, tipo, grupoId, lampejo = false, duracao = null, extras = [], marcados = [], cidadeId = null, transcricao = null, enquete = null }) {
+      const opcoes = enquete ? validarEnquete(enquete) : null; if (enquete && !legenda?.trim()) throw new Error("Escreva a pergunta da enquete.");
       if (extras.length > 9) throw new Error("No máximo 10 fotos por post.");
       const eu = exigir(); if (lampejo && (tipo !== "video" || !blob)) throw new Error("O Lampejo precisa de um vídeo."); if (lampejo && duracao > 61) throw new Error("O Lampejo pode ter até 60 segundos."); naoSuspenso(); if (grupoId && !membroGrupo(grupoId)) throw new Error("Entre no grupo para postar nele.");
       if (!blob && !legenda?.trim()) throw new Error("Escreva algo ou escolha uma foto, vídeo ou áudio.");
       const midia_path = blob ? await guardar(eu, blob) : null; await espera(200);
-      const p = { id: uuid(), autor: eu, grupo_id: grupoId || null, legenda: legenda || "", midia_tipo: blob ? tipo : null, midia_path, lampejo: !!lampejo, duracao: lampejo ? duracao : null, vistas: 0, criado_em: agora(), extras: tipo === "foto" ? await Promise.all(extras.map((b) => guardar(eu, b))) : [] }; S.posts.push(p);
+      const p = { id: uuid(), autor: eu, grupo_id: grupoId || null, legenda: legenda || "", midia_tipo: blob ? tipo : null, midia_path, lampejo: !!lampejo, duracao: lampejo ? duracao : null, vistas: 0, criado_em: agora(), extras: tipo === "foto" ? await Promise.all(extras.map((b) => guardar(eu, b))) : [], cidade_id: !grupoId && cidadeId ? Number(cidadeId) : null, transcricao: transcricao && blob && (tipo === "audio" || tipo === "video") ? transcricao.slice(0, 5000) : null }; S.posts.push(p);
+      if (opcoes) S.enquetes.push({ post_id: p.id, opcoes, fecha_em: new Date(Date.now() + enquete.horas * 36e5).toISOString(), criado_em: p.criado_em });
       for (const u of marcados) if (u !== eu && !bloqueio(eu, u)) { S.marcacoes.push({ post_id: p.id, usuario_id: u, criado_em: agora() }); notificar(u, eu, "marcou", { post_id: p.id }); }
       salvar(); return p.id;
     },
@@ -318,11 +351,11 @@ export function criarApiDemo() {
       const outro = membros.find((p) => p.id !== eu); return { id, tipo: "direta", titulo: outro?.nome, foto: outro, outro, membros };
     },
     async mensagens(convId) { const eu = exigir(); if (!membroConv(convId)) return []; return Promise.all(S.mensagens.filter((m) => m.conversa_id === convId && (m.autor === eu || (!m.oculto && !euBloqueei(m.autor)))).slice(-60).map(msgDe)); },
-    async enviarMensagem(convId, { texto = "", blob = null, tipo = null }) {
+    async enviarMensagem(convId, { texto = "", blob = null, tipo = null, transcricao = null }) {
       const eu = exigir(); if (!membroConv(convId)) throw new Error("Você não participa dessa conversa."); naoSuspenso();
       const cv = S.conversas.find((x) => x.id === convId); if (cv?.tipo === "direta" && S.conversa_membros.some((m) => m.conversa_id === convId && m.usuario_id !== eu && bloqueio(eu, m.usuario_id))) throw new Error("Não é possível conversar com essa pessoa.");
       const midia_path = blob ? await guardar(convId, blob) : null; carregar();
-      const m = inserirMensagem(convId, eu, { texto, midia_tipo: blob ? tipo : null, midia_path }); salvar(); respostaSimulada(convId); return msgDe(m);
+      const m = inserirMensagem(convId, eu, { texto, midia_tipo: blob ? tipo : null, midia_path, transcricao: blob && tipo === "audio" && transcricao ? transcricao.slice(0, 5000) : null }); salvar(); respostaSimulada(convId); return msgDe(m);
     },
     async marcarLida(convId) { const eu = uid(); const cm = S.conversa_membros.find((x) => x.conversa_id === convId && x.usuario_id === eu); if (cm) { cm.lida_em = agora(); salvar(); } },
     assinarMensagens(convId, cb) {
@@ -411,14 +444,14 @@ export function criarApiDemo() {
       const eu = exigir(); const agoraIso = new Date().toISOString(); const por = new Map();
       for (const c of S.claroes.filter((x) => x.expira_em > agoraIso && verClarao(x) && (x.autor === eu || !x.oculto)).sort((a, b) => (a.criado_em > b.criado_em ? 1 : -1))) {
         if (!por.has(c.autor)) por.set(c.autor, { autor: perfil(c.autor), itens: [] });
-        por.get(c.autor).itens.push({ id: c.id, midia_tipo: c.midia_tipo, midia_url: await urlDe(c.midia_path), legenda: c.legenda, criado_em: c.criado_em, expira_em: c.expira_em, visto: c.autor === eu || S.clarao_vistas.some((v) => v.clarao_id === c.id && v.usuario_id === eu) });
+        por.get(c.autor).itens.push({ id: c.id, midia_tipo: c.midia_tipo, midia_url: await urlDe(c.midia_path), legenda: c.legenda, musica: c.musica || null, criado_em: c.criado_em, expira_em: c.expira_em, visto: c.autor === eu || S.clarao_vistas.some((v) => v.clarao_id === c.id && v.usuario_id === eu) });
       }
       return [...por.values()].map((g) => ({ ...g, novos: g.itens.some((i) => !i.visto) })).sort((a, b) => (a.autor.id === eu ? -1 : b.autor.id === eu ? 1 : b.novos - a.novos || (a.itens.at(-1).criado_em < b.itens.at(-1).criado_em ? 1 : -1)));
     },
-    async criarClarao({ blob, tipo, legenda = "" }) {
+    async criarClarao({ blob, tipo, legenda = "", musica = null, musicaInicio = null }) {
       const eu = exigir(); naoSuspenso(); if (!blob) throw new Error("Escolha uma foto, vídeo ou áudio para o Clarão.");
       const midia_path = await guardar(eu, blob); const id = uuid(); const t = agora();
-      S.claroes.push({ id, autor: eu, midia_tipo: tipo, midia_path, legenda: (legenda || "").slice(0, 200), criado_em: t, expira_em: new Date(new Date(t).getTime() + 864e5).toISOString(), oculto: false });
+      S.claroes.push({ id, autor: eu, midia_tipo: tipo, midia_path, legenda: (legenda || "").slice(0, 200), musica: musica ? String(musica).trim().slice(0, 60) : null, musica_inicio: musica && musicaInicio != null ? Math.max(0, musicaInicio) : null, criado_em: t, expira_em: new Date(new Date(t).getTime() + 864e5).toISOString(), oculto: false });
       salvar(); return id;
     },
     async verClarao(id) { const eu = exigir(); const c = S.claroes.find((x) => x.id === id); if (!verClarao(c) || c.autor === eu || S.clarao_vistas.some((v) => v.clarao_id === id && v.usuario_id === eu)) return; S.clarao_vistas.push({ clarao_id: id, usuario_id: eu, visto_em: agora() }); salvar(false); },
@@ -439,6 +472,22 @@ export function criarApiDemo() {
       return { notificacoes: S.notificacoes.filter((n) => n.usuario_id === eu && !n.lida).length, mensagens: (await api.conversas()).reduce((s, c) => s + c.nao_lidas, 0) };
     },
 
+    async votar(postId, opcao) {
+      const eu = exigir(); naoSuspenso(); const p = S.posts.find((x) => x.id === postId); const e = S.enquetes.find((x) => x.post_id === postId);
+      if (!e || !verPost(p)) throw new Error("Você não tem permissão para fazer isso.");
+      if (e.fecha_em <= new Date().toISOString()) throw new Error("Esta enquete já encerrou.");
+      if (!(opcao >= 0 && opcao < e.opcoes.length)) throw new Error("Opção inválida.");
+      if (S.enquete_votos.some((v) => v.post_id === postId && v.usuario_id === eu)) throw new Error("Você já votou nesta enquete.");
+      S.enquete_votos.push({ post_id: postId, usuario_id: eu, opcao }); salvar(); return enqueteDe(postId);
+    },
+    async definirTranscricao(tipo, id, texto) {
+      const eu = exigir(); const t = (texto || "").trim().slice(0, 5000) || null;
+      const x = tipo === "mensagem" ? S.mensagens.find((m) => m.id === id && m.autor === eu && m.midia_tipo === "audio") : S.posts.find((m) => m.id === id && m.autor === eu && (m.midia_tipo === "audio" || m.midia_tipo === "video"));
+      if (!x) throw new Error("Só quem gravou pode guardar o texto do áudio."); x.transcricao = t; salvar();
+    },
+    transcricaoServidor: false,
+    async transcreverNoServidor() { throw new Error("Na demonstração não há servidor de transcrição."); },
+    async definirVerificado(id, valor) { exigir(); if (!ehMod()) throw new Error("Só a moderação dá o selo de verificado."); const p = S.perfis.find((x) => x.id === id); if (!p) throw new Error("Perfil não encontrado."); p.verificado = !!valor; salvar(); },
     async repostar(id, on) {
       const eu = exigir(); const p = S.posts.find((x) => x.id === id); if (on && !verPost(p)) throw new Error("Você não tem permissão para fazer isso.");
       const tem = S.reposts.some((x) => x.post_id === id && x.usuario_id === eu);
@@ -454,15 +503,16 @@ export function criarApiDemo() {
       const eu = exigir(); const c = S.claroes.find((x) => x.id === clarao && x.autor === eu); if (!c) throw new Error("Só dá para destacar os seus Clarões.");
       let d = destaque && S.destaques.find((x) => x.id === destaque && x.autor === eu);
       if (!d) { d = { id: uuid(), autor: eu, titulo: (titulo || "").trim().slice(0, 30) || "Destaques", criado_em: agora() }; S.destaques.push(d); }
-      S.destaque_itens.push({ id: uuid(), destaque_id: d.id, autor: eu, midia_tipo: c.midia_tipo, midia_path: c.midia_path, legenda: c.legenda, criado_em: agora() }); salvar(); return d.id;
+      S.destaque_itens.push({ id: uuid(), destaque_id: d.id, autor: eu, midia_tipo: c.midia_tipo, midia_path: c.midia_path, legenda: c.legenda, musica: c.musica || null, musica_inicio: c.musica_inicio ?? null, criado_em: agora() }); salvar(); return d.id;
     },
     async apagarDestaque(id) { const eu = exigir(); S.destaques = S.destaques.filter((d) => !(d.id === id && d.autor === eu)); S.destaque_itens = S.destaque_itens.filter((i) => S.destaques.some((d) => d.id === i.destaque_id)); salvar(); },
     async renomearDestaque(id, titulo) { const eu = exigir(); const d = S.destaques.find((x) => x.id === id && x.autor === eu); if (d) { d.titulo = titulo.slice(0, 30); salvar(); } },
 
     // ---------- Encontros ----------
-    async encontros({ filtro = "proximos", grupo = null, cidade = null } = {}) {
+    async encontros({ filtro = "proximos", grupo = null, cidade = null, escopo = null } = {}) {
+      const fe = escopo && escopo !== "brasil" ? await filtroEscopo(escopo) : null;
       const eu = exigir(); const lim = new Date(Date.now() - 6 * 36e5).toISOString(); const cid = (cidade || "").toLowerCase();
-      const l = S.encontros.filter((e) => verEncontro(e) && (e.fim || e.inicio) > lim
+      const l = S.encontros.filter((e) => verEncontro(e) && (e.fim || e.inicio) > lim && (!fe || fe(e))
         && (filtro === "vou" ? S.encontro_presencas.some((x) => x.encontro_id === e.id && x.usuario_id === eu) : filtro === "meus" ? e.autor === eu : filtro === "grupo" ? e.grupo_id === grupo : true)
         && (!cid || e.cidade.toLowerCase() === cid || e.local.toLowerCase().includes(cid))).sort((a, b) => (a.inicio < b.inicio ? -1 : 1));
       return Promise.all(l.map(encontroDe));
@@ -471,7 +521,7 @@ export function criarApiDemo() {
       exigir(); const e = S.encontros.find((x) => x.id === id); if (!verEncontro(e)) return null;
       return { ...(await encontroDe(e)), pessoas: S.encontro_presencas.filter((x) => x.encontro_id === id && verPerfil(x.usuario_id)).map((x) => ({ ...perfil(x.usuario_id), resposta: x.resposta })), podeEditar: e.autor === uid() || ehMod() || (e.grupo_id && adminGrupo(e.grupo_id)) };
     },
-    async criarEncontro({ titulo, descricao = "", inicio, fim = null, local = "", cidade = "", link = "", grupoId = null, capa = null }) {
+    async criarEncontro({ titulo, descricao = "", inicio, fim = null, local = "", cidade = "", link = "", grupoId = null, capa = null, cidadeId = null }) {
       const eu = exigir(); naoSuspenso(); await espera();
       if ((titulo || "").trim().length < 3) throw new Error("Dê um título com pelo menos 3 letras.");
       if (!inicio || isNaN(new Date(inicio))) throw new Error("Escolha o dia e a hora.");
@@ -480,7 +530,7 @@ export function criarApiDemo() {
       if (fim && fim < inicio) throw new Error("O fim precisa ser depois do começo.");
       if (grupoId && !membroGrupo(grupoId)) throw new Error("Entre no grupo para criar encontros nele.");
       const e = { id: uuid(), autor: eu, grupo_id: grupoId || null, titulo: titulo.trim().slice(0, 80), descricao: descricao.slice(0, 1000), inicio: new Date(inicio).toISOString(), fim: fim ? new Date(fim).toISOString() : null, local: local.trim(), cidade: cidade.trim(), link: link.trim(), capa_path: capa ? await guardar(eu, capa) : null, cancelado: false, criado_em: agora() };
-      S.encontros.push(e); S.encontro_presencas.push({ encontro_id: e.id, usuario_id: eu, resposta: "vou", criado_em: agora() }); salvar(); return e.id;
+      e.cidade_id = cidadeId ? Number(cidadeId) : null; S.encontros.push(e); S.encontro_presencas.push({ encontro_id: e.id, usuario_id: eu, resposta: "vou", criado_em: agora() }); salvar(); return e.id;
     },
     async editarEncontro(id, mud) { const e = S.encontros.find((x) => x.id === id); exigir(); if (!e || !(e.autor === uid() || ehMod() || (e.grupo_id && adminGrupo(e.grupo_id)))) throw new Error("Só quem criou edita o encontro."); Object.assign(e, mud); salvar(); },
     async apagarEncontro(id) { const e = S.encontros.find((x) => x.id === id); exigir(); if (!e || !(e.autor === uid() || ehMod() || (e.grupo_id && adminGrupo(e.grupo_id)))) throw new Error("Só quem criou apaga o encontro."); S.encontros = S.encontros.filter((x) => x.id !== id); salvar(); },
