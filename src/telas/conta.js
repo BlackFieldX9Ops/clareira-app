@@ -14,10 +14,14 @@ export function boasVindas() {
       <p>Fotos, vídeos, áudios, grupos e mensagens com quem importa. Feito no Brasil, em português.</p>
       <a class="btn bloco" href="#/cadastrar" style="min-height:54px;font-size:16.5px">Criar minha conta</a>
       <a class="btn contorno bloco" href="#/entrar">Já tenho conta</a>
+      <button type="button" class="btn google bloco" data-a="google" data-google hidden>${icon("google")}Continuar com Google</button>
       ${api.modo === "demo" ? `<p class="dica">Modo demonstração: os dados ficam só neste aparelho.</p>` : ""}
-    </div></section>` };
+    </div></section>`, depois: mostrarGoogle, acoes: { google: entrarGoogle } };
 }
 
+// "Continuar com Google" só aparece se o provedor Google estiver ligado no Supabase
+function mostrarGoogle(t) { api.googleDisponivel?.().then((ok) => { if (ok) t.querySelectorAll("[data-google]").forEach((e) => (e.hidden = false)); }).catch(() => {}); }
+async function entrarGoogle(el) { el.classList.add("carregando"); try { await api.entrarComGoogle(); } finally { setTimeout(() => el.classList.remove("carregando"), 4000); } }
 const traduz = (e) => e.message || "Algo deu errado. Tente de novo.";
 async function enviar(form, fn) {
   const btn = form.querySelector("button[type=submit]"), err = form.querySelector(".erro");
@@ -33,10 +37,12 @@ export function entrar() {
       <label class="campo"><span>Senha</span><input class="entrada" name="senha" type="password" autocomplete="current-password" required minlength="6" placeholder="Sua senha"></label>
       <p class="erro" role="alert"></p>
       <button class="btn bloco" type="submit">Entrar</button>
+      <div class="ou" data-google hidden><span>ou</span></div><button type="button" class="btn google bloco" data-a="google" data-google hidden>${icon("google")}Continuar com Google</button>
       <a class="dica" style="text-align:center" href="#/recuperar">Esqueci minha senha</a>
       <p class="dica" style="text-align:center">Não tem conta? <a href="#/cadastrar" style="color:var(--azul);font-weight:700">Criar conta</a></p>
     </form>`,
-    acoes: { entrar: (f) => enviar(f, async () => {
+    depois: mostrarGoogle,
+    acoes: { google: entrarGoogle, entrar: (f) => enviar(f, async () => {
       const d = new FormData(f); await api.entrar({ email: String(d.get("email")).trim(), senha: String(d.get("senha")) });
       await aoEntrar(); trocar("#/inicio");
     }) } };
@@ -54,9 +60,11 @@ export function cadastrar() {
         <span>Tenho 13 anos ou mais e concordo em usar a Clareira com respeito.</span></label>
       <p class="erro" role="alert"></p>
       <button class="btn bloco" type="submit">Criar conta</button>
+      <div class="ou" data-google hidden><span>ou</span></div><button type="button" class="btn google bloco" data-a="google" data-google hidden>${icon("google")}Continuar com Google</button>
       <p class="dica" style="text-align:center">Já tem conta? <a href="#/entrar" style="color:var(--azul);font-weight:700">Entrar</a></p>
     </form>`,
-    acoes: { cadastrar: (f) => enviar(f, async () => {
+    depois: mostrarGoogle,
+    acoes: { google: entrarGoogle, cadastrar: (f) => enviar(f, async () => {
       const d = new FormData(f); const nome = String(d.get("nome")).trim(), usuario = String(d.get("usuario")).trim().toLowerCase(), email = String(d.get("email")).trim(), senha = String(d.get("senha"));
       if (!nome) throw new Error("Digite seu nome.");
       if (!/^[a-z0-9_.]{3,30}$/.test(usuario)) throw new Error("Usuário: use 3 a 30 letras minúsculas, números, ponto ou _.");

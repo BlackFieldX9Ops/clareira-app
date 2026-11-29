@@ -62,6 +62,7 @@ export async function telaClarao({ autor }, q) {
         clearTimeout(timer); media?.pause?.(); const it = g.itens[i];
         folhaOpcoes("Clarão", meu ? [
           { ic: "plus", t: "Novo Clarão", d: "Foto, vídeo ou áudio", f: () => (location.hash = "#/postar?destino=clarao&tipo=foto") },
+          { ic: "star", t: "Guardar nos destaques", d: "Fica no seu perfil depois das 24 h", f: async () => { const { escolherDestaque } = await import("./perfil.js"); await escolherDestaque(it.id, await api.destaques(eu.id)); } },
           { ic: "trash", t: "Apagar este Clarão", d: "Some na hora para todo mundo", f: async () => { if (!confirm("Apagar este Clarão?")) return mostrar(); await api.apagarClarao(it.id); toast("Clarão apagado"); g.itens.splice(i, 1); if (!g.itens.length) return trocar("#/inicio"); i = Math.min(i, g.itens.length - 1); $(".story-barras").innerHTML = g.itens.map(() => "<i><b></b></i>").join(""); mostrar(); } },
           { ic: "play", t: "Continuar", f: () => mostrar() },
         ] : [
