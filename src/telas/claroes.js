@@ -1,0 +1,73 @@
+// Clarões: fotos, vídeos e áudios que ficam 24 horas no topo do Início.
+import { api } from "../api/index.js";
+import { $, $$, icon, av, esc, tempo, toast, folhaOpcoes, audioHTML } from "../ui.js";
+import { denunciar } from "./seguranca.js";
+
+const primeiro = (n) => String(n || "").split(" ")[0];
+const restam = (iso) => { const h = Math.max(0, Math.round((new Date(iso) - Date.now()) / 36e5)); return h <= 1 ? "some em menos de 1 h" : `some em ${h} h`; };
+
+export function faixaClaroes(grupos) {
+  const eu = api.eu(); const meu = grupos.find((g) => g.autor.id === eu.id); const outros = grupos.filter((g) => g.autor.id !== eu.id);
+  return `<div class="faixa" aria-label="Clarões">
+    <a class="it" href="${meu ? `#/clarao/${eu.id}` : "#/postar?destino=clarao&tipo=foto"}" data-clarao="eu">
+      <span class="anel ${meu ? "" : "sem"}">${av(eu, 62)}</span>${meu ? "" : `<span class="mini-mais">${icon("plus")}</span>`}<span class="n">Seu Clarão</span></a>
+    ${outros.map((g) => `<a class="it" href="#/clarao/${g.autor.id}" data-clarao="${g.autor.id}"><span class="anel ${g.novos ? "" : "visto"}">${av(g.autor, 62)}</span><span class="n">${esc(primeiro(g.autor.nome))}</span></a>`).join("")}
+    <a class="it" href="#/grupos"><span class="anel sem"><span class="av" style="--s:62px;background:var(--card);color:var(--azul)">${icon("compass")}</span></span><span class="n">Grupos</span></a>
+  </div>`;
+}
+
+export async function telaClarao({ autor }, q) {
+  const grupos = await api.claroes(); const gi = grupos.findIndex((g) => g.autor.id === autor || g.autor.usuario === autor);
+  if (gi < 0) { toast("Esse Clarão já sumiu"); return { redirecionar: "#/inicio" }; }
+  const g = grupos[gi], eu = api.eu(), meu = g.autor.id === eu.id;
+  let i = q.i != null ? Math.min(+q.i, g.itens.length - 1) : Math.max(0, g.itens.findIndex((x) => !x.visto)); let timer = null, media = null, vez = 0;
+  const html = `<div class="story" id="story">
+    <div class="story-barras">${g.itens.map(() => `<i><b></b></i>`).join("")}</div>
+    <div class="story-topo">${av(g.autor, 36)}<span class="meio"><b>${esc(g.autor.nome)}</b><small id="clTempo"></small></span>
+      <button class="ibtn liso" data-a="clMenu" aria-label="Mais opções">${icon("more")}</button><a class="ibtn liso" href="#/inicio" aria-label="Fechar" data-a="clFechar">${icon("close")}</a></div>
+    <div class="story-midia" id="clMidia"></div>
+    <button class="story-zona esq" data-a="clAnt" aria-label="Anterior"></button><button class="story-zona dir" data-a="clProx" aria-label="Próximo"></button>
+    <div class="story-rodape"><p id="clLegenda"></p>${meu ? `<button class="btn sm suave" data-a="clVistas" id="clVistas">${icon("eye")}<span>Visualizações</span></button>` : ""}</div>
+  </div>`;
+  const sair = () => { const prox = grupos.slice(gi + 1).find((x) => x.novos && x.autor.id !== eu.id); location.replace(prox ? `#/clarao/${prox.autor.id}` : "#/inicio"); };
+  const mostrar = async () => {
+    clearTimeout(timer); timer = null; media?.pause?.(); const it = g.itens[i]; const v = ++vez;
+    $$(".story-barras i").forEach((b, k) => { const x = b.firstChild; x.style.transition = "none"; x.style.width = k < i ? "100%" : "0%"; });
+    $("#clTempo").textContent = `${tempo(it.criado_em)} · ${restam(it.expira_em)}`; $("#clLegenda").textContent = it.legenda || "";
+    const box = $("#clMidia");
+    box.innerHTML = it.midia_tipo === "foto" ? `<img src="${esc(it.midia_url)}" alt="${esc(it.legenda || "Clarão")}">`
+      : it.midia_tipo === "video" ? `<video src="${esc(it.midia_url)}" playsinline autoplay></video>`
+      : `<div class="story-audio">${icon("mic")}${audioHTML(it.midia_url)}</div>`;
+    media = $("video", box) || null;
+    const barra = $$(".story-barras i")[i].firstChild;
+    const correr = (ms) => { if (v !== vez || timer) return; requestAnimationFrame(() => { barra.style.transition = `width ${ms}ms linear`; barra.style.width = "100%"; }); timer = setTimeout(proximo, ms); };
+    if (media) { media.addEventListener("loadedmetadata", () => correr(Math.min(60000, (isFinite(media.duration) ? media.duration : 8) * 1000)), { once: true }); media.play?.().catch(() => {}); setTimeout(() => correr(8000), 2500); }
+    else correr(it.midia_tipo === "audio" ? 12000 : 5000);
+    if (!it.visto && !meu) { it.visto = true; api.verClarao(it.id).catch(() => {}); }
+    if (meu) { const vs = await api.vistasClarao(it.id).catch(() => []); const b = $("#clVistas span"); if (b) b.textContent = vs.length === 1 ? "1 visualização" : `${vs.length} visualizações`; }
+  };
+  const proximo = () => { if (i < g.itens.length - 1) { i++; mostrar(); } else sair(); };
+  return { semBarra: true, html,
+    depois: () => { document.body.classList.add("modo-story"); mostrar(); return () => { clearTimeout(timer); media?.pause?.(); $$(".audio").forEach((a) => a._a?.pause()); document.body.classList.remove("modo-story"); }; },
+    acoes: {
+      clProx: () => proximo(),
+      clAnt: () => { if (i > 0) { i--; mostrar(); } else mostrar(); },
+      clFechar: () => location.replace("#/inicio"),
+      clVistas: async () => {
+        clearTimeout(timer); media?.pause?.(); const vs = await api.vistasClarao(g.itens[i].id);
+        folhaOpcoes(vs.length ? `Visto por ${vs.length}` : "Ninguém viu ainda", vs.length ? vs.map((p) => ({ ic: "eye", t: p.nome, d: `@${p.usuario} · ${tempo(p.visto_em)}`, f: () => (location.hash = `#/perfil/${p.usuario || p.id}`) })) : [{ ic: "eye", t: "Quando alguém ver, aparece aqui", f: () => mostrar() }]);
+      },
+      clMenu: () => {
+        clearTimeout(timer); media?.pause?.(); const it = g.itens[i];
+        folhaOpcoes("Clarão", meu ? [
+          { ic: "plus", t: "Novo Clarão", d: "Foto, vídeo ou áudio", f: () => (location.hash = "#/postar?destino=clarao&tipo=foto") },
+          { ic: "trash", t: "Apagar este Clarão", d: "Some na hora para todo mundo", f: async () => { if (!confirm("Apagar este Clarão?")) return mostrar(); await api.apagarClarao(it.id); toast("Clarão apagado"); g.itens.splice(i, 1); if (!g.itens.length) return location.replace("#/inicio"); i = Math.min(i, g.itens.length - 1); $(".story-barras").innerHTML = g.itens.map(() => "<i><b></b></i>").join(""); mostrar(); } },
+          { ic: "play", t: "Continuar", f: () => mostrar() },
+        ] : [
+          { ic: "flag", t: "Denunciar Clarão", d: "A moderação vai analisar", f: () => denunciar("clarao", it.id) },
+          { ic: "user", t: `Ver perfil de ${primeiro(g.autor.nome)}`, f: () => (location.hash = `#/perfil/${g.autor.usuario || g.autor.id}`) },
+          { ic: "play", t: "Continuar", f: () => mostrar() },
+        ]);
+      },
+    } };
+}

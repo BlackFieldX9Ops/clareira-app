@@ -37,6 +37,11 @@ const IC = {
   moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',
   userplus: '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-7 7-7s7 3 7 7M19 8v6M16 11h6"/>',
   shield: '<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/>',
+  flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  ban: '<circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/>',
+  mute: '<path d="M4 9h4l5-4v14l-5-4H4zM17 9l4 6M21 9l-4 6"/>',
+  eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  crown: '<path d="M4 18h16l1-11-5 4-4-6-4 6-5-4z"/>',
 };
 export const icon = (n, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || ""}</svg>`;
 
@@ -91,7 +96,7 @@ export function folhaOpcoes(titulo, itens) {
   const v = document.createElement("div"); v.className = "veu"; v.id = "veu";
   v.innerHTML = `<div class="folha-opcoes" role="dialog" aria-label="${esc(titulo)}"><div class="pega"></div>${titulo ? `<h3>${esc(titulo)}</h3>` : ""}
     ${itens.map((o, i) => `<button class="opc" data-i="${i}"><span class="ic">${icon(o.ic)}</span><span><b>${esc(o.t)}</b>${o.d ? `<small>${esc(o.d)}</small>` : ""}</span></button>`).join("")}</div>`;
-  v.addEventListener("click", (e) => { if (e.target === v) fecharFolha(); const b = e.target.closest(".opc"); if (b) { fecharFolha(); itens[+b.dataset.i].f(); } });
+  v.addEventListener("click", (e) => { if (e.target === v) fecharFolha(); const b = e.target.closest(".opc"); if (b) { fecharFolha(); Promise.resolve().then(() => itens[+b.dataset.i].f()).catch((err) => { console.error(err); toast(err.message || "Algo deu errado"); }); } });
   document.body.appendChild(v);
 }
 export const fecharFolha = () => $("#veu")?.remove();

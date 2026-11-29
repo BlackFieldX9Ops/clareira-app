@@ -1,7 +1,7 @@
 // Clareira — app. Roteador por hash, casca (barra inferior) e ações globais.
 import "./estilo.css";
 import { api } from "./api/index.js";
-import { $, $$, icon, toast, folhaOpcoes, carregando, esc } from "./ui.js";
+import { $, $$, icon, toast, folhaOpcoes, carregando, esc, fecharFolha } from "./ui.js";
 import * as conta from "./telas/conta.js";
 import * as inicio from "./telas/inicio.js";
 import * as postar from "./telas/postar.js";
@@ -9,6 +9,8 @@ import * as perfil from "./telas/perfil.js";
 import * as grupos from "./telas/grupos.js";
 import * as mensagens from "./telas/mensagens.js";
 import * as extras from "./telas/extras.js";
+import * as seguranca from "./telas/seguranca.js";
+import * as claroes from "./telas/claroes.js";
 
 // ---------- tema: segue o sistema; Ajustes pode fixar ----------
 export function aplicarTema() {
@@ -27,8 +29,9 @@ const ROTAS = [
   ["inicio", inicio.telaInicio], ["post/:id", inicio.telaPost], ["postar", postar.telaPostar],
   ["buscar", extras.telaBuscar], ["notificacoes", extras.telaNotificacoes], ["ajustes", extras.telaAjustes],
   ["perfil", perfil.telaPerfil], ["perfil/:u", perfil.telaPerfil], ["perfil/:u/:lista", perfil.telaConexoes], ["editar-perfil", perfil.telaEditar],
-  ["grupos", grupos.telaGrupos], ["criar-grupo", grupos.telaCriarGrupo], ["grupo/:id", grupos.telaGrupo], ["grupo/:id/membros", grupos.telaMembros],
+  ["grupos", grupos.telaGrupos], ["criar-grupo", grupos.telaCriarGrupo], ["grupo/:id", grupos.telaGrupo], ["grupo/:id/membros", grupos.telaMembros], ["grupo/:id/editar", grupos.telaEditarGrupo],
   ["mensagens", mensagens.telaMensagens], ["nova-conversa", mensagens.telaNovaConversa], ["chat/:id", mensagens.telaChat],
+  ["denunciar/:tipo/:id", seguranca.telaDenunciar], ["bloqueados", seguranca.telaBloqueados], ["moderacao", seguranca.telaModeracao], ["clarao/:autor", claroes.telaClarao],
 ];
 function achar(hash) {
   const [cam, qs] = hash.replace(/^#\/?/, "").split("?"); const segs = cam.split("/").filter(Boolean);
@@ -46,6 +49,7 @@ export const estado = { contadores: { notificacoes: 0, mensagens: 0 } };
 export async function render() {
   const v = ++versao;
   if (limparTela) { try { limparTela(); } catch { /* nada */ } limparTela = null; }
+  fecharFolha();
   const m = achar(location.hash || "#/inicio");
   if (!m) { location.replace(logado ? "#/inicio" : "#/boas-vindas"); return; }
   if (!m.opt.publica && !logado) { location.replace("#/boas-vindas"); return; }
@@ -85,6 +89,7 @@ export function atualizarBadges() {
 // ---------- ações globais (data-a) ----------
 const A = {
   criar: () => folhaOpcoes("Criar", [
+    { ic: "star", t: "Clarão · 24 h", d: "Foto, vídeo ou áudio que some em um dia", f: () => (location.hash = "#/postar?destino=clarao&tipo=foto") },
     { ic: "image", t: "Foto", d: "Da galeria ou da câmera", f: () => (location.hash = "#/postar?tipo=foto") },
     { ic: "video", t: "Vídeo", d: "Até 50 MB", f: () => (location.hash = "#/postar?tipo=video") },
     { ic: "mic", t: "Áudio", d: "Grave agora ou envie um arquivo", f: () => (location.hash = "#/postar?tipo=audio") },
@@ -97,6 +102,7 @@ document.addEventListener("click", (e) => {
   const voltar = e.target.closest("[data-voltar]");
   if (voltar) { e.preventDefault(); if (history.length > 1 && navegou) history.back(); else location.hash = voltar.getAttribute("href"); return; }
   const el = e.target.closest("[data-a]"); if (!el || el.tagName === "FORM") return;
+  const dentro = e.target.closest("a[href], video"); if (dentro && dentro !== el && el.contains(dentro)) return; // link ou vídeo dentro de algo tocável
   const fn = acoesTela[el.dataset.a] || A[el.dataset.a]; if (!fn) return;
   e.preventDefault(); Promise.resolve(fn(el, e)).catch((err) => { console.error(err); toast(err.message || "Algo deu errado"); });
 });
