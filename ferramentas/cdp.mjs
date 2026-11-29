@@ -1,8 +1,10 @@
 // Cliente CDP mínimo (Chrome headless) com várias abas, toque emulado 390x844 e captura de erros de JS.
 import { spawn } from "node:child_process";
+import { rmSync } from "node:fs";
 export const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 export async function abrirChrome({ extra = [] } = {}) {
   const port = 9400 + Math.floor(Math.random() * 400);
+  rmSync(`/tmp/clareira-app-cdp-${port}`, { recursive: true, force: true }); // perfil limpo a cada execução
   const chrome = spawn("google-chrome", ["--headless=new", "--no-sandbox", "--disable-gpu", `--remote-debugging-port=${port}`, `--user-data-dir=/tmp/clareira-app-cdp-${port}`,
     "--hide-scrollbars", "--use-fake-ui-for-media-stream", "--use-fake-device-for-media-stream", "--autoplay-policy=no-user-gesture-required", ...extra, "about:blank"], { stdio: "ignore" });
   let info; for (let i = 0; i < 60; i++) { try { info = await (await fetch(`http://127.0.0.1:${port}/json/version`)).json(); break; } catch { await sleep(200); } }

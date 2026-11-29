@@ -18,7 +18,25 @@ Este é o **app de verdade** (fase 3). O protótipo visual continua em https://b
 - Tema **claro / escuro / sistema**, barra *Início · Grupos · + · Mensagens · Perfil*
 - Funciona como **app no celular** (PWA: "Adicionar à tela inicial")
 
-**Ficou para depois:** Clarões, Encontros, ferramentas de admin de grupo (convidar, remover, editar), denúncias e moderação, notificações push, chamadas de áudio e vídeo, "online agora", posts salvos, várias fotos por post e configurações avançadas.
+### Novo na etapa de segurança + Clarões
+- **Clarões**: foto, vídeo ou áudio que fica **24 horas** no topo do Início de quem te segue e some sozinho. Tela cheia com barrinhas de tempo, toque para avançar/voltar, anel azul (novo) ou cinza (já visto) e **lista de quem viu** para o dono.
+- **Denunciar** post, comentário, mensagem, perfil ou Clarão, com 7 motivos e detalhes (a pessoa não sabe quem denunciou).
+- **Bloquear / desbloquear**: quem você bloqueia não vê seu perfil nem seus posts, não te manda mensagem, não comenta nem curte, e some do seu Início. Bloquear desfaz o seguir nos dois sentidos.
+- **Silenciar**: tira a pessoa do seu Início sem ela saber (o perfil continua aberto).
+- **Moderação** (Ajustes → Moderação, só para quem é da equipe): fila de denúncias abertas/resolvidas, **ocultar** ou **restaurar** conteúdo, **descartar** a denúncia ou **suspender** a conta. Conteúdo oculto continua visível só para o autor (com aviso) e para a moderação.
+- **Admin de grupo**: editar nome/descrição/capa/aberto-fechado, **adicionar** pessoas pela busca, **tornar admin / tirar admin**, **remover** membros (o dono não pode ser removido) e **apagar posts e comentários** do grupo.
+- Ajustes → **Bloqueados e silenciados** para desfazer.
+
+**Ficou para depois:** Encontros, notificações push, chamadas de áudio e vídeo, "online agora", posts salvos, várias fotos por post, recurso contra suspensão e configurações avançadas.
+
+### Como colocar alguém na moderação
+No Supabase, abra **SQL Editor** e rode (trocando o @usuário):
+
+```sql
+update public.perfis set moderador = true where usuario = 'seu_usuario';
+```
+
+Para tirar: o mesmo comando com `false`. (No modo demonstração, a primeira conta criada no aparelho já é da moderação.)
 
 ## Como funciona (tecnologia)
 
@@ -35,6 +53,7 @@ Este é o **app de verdade** (fase 3). O protótipo visual continua em https://b
 ### 2. Criar o banco
 1. No projeto, abra **SQL Editor** → **New query**.
 2. Abra o arquivo [`supabase/setup-completo.sql`](supabase/setup-completo.sql), copie **tudo**, cole e clique **Run**. Deve aparecer "Success".
+3. **Já rodou uma versão antiga?** Pode rodar o arquivo novo por cima: ele é seguro para repetir (não apaga dados) e só acrescenta o que falta (bloqueios, denúncias, moderação, Clarões).
 
 ### 3. Ajustar o login
 Em **Authentication → URL Configuration**:
@@ -71,8 +90,8 @@ npm run build            # gera a pasta dist/ para publicar
 
 ## Testes
 
-- `npm run teste:rls` — cria um banco Postgres local, aplica as migrações e confere 31 regras de segurança (RLS).
-- `npm run teste:app -- http://localhost:4173/` — abre o Chrome como celular (390×844, toque) e testa o fluxo completo com duas pessoas: cadastro, posts de foto/vídeo/áudio, perfil, grupo, seguir, curtir, comentar, mensagens com foto e áudio, notificações e temas.
+- `npm run teste:rls` — cria um banco Postgres local, aplica as migrações e roda as migrações duas vezes + o `setup-completo.sql` por cima (para provar que dá para repetir) e confere 92 regras de segurança (RLS), incluindo bloqueio, silenciar, denúncias, moderação, admin de grupo e Clarões.
+- `npm run teste:app -- http://localhost:4173/` — abre o Chrome como celular (390×844, toque) e testa o fluxo completo com duas pessoas: cadastro, posts de foto/vídeo/áudio, perfil, grupo, seguir, curtir, comentar, mensagens com foto e áudio, notificações, temas, Clarões (publicar, ver, visualizações), denúncias, moderação, silenciar, bloquear/desbloquear e admin de grupo.
 - `npm run teste:e2e` — sobe um "Supabase de mentira" local (login + PostgREST + arquivos) para testar o app no modo real sem conta. Gere o app com `VITE_SUPABASE_URL=http://127.0.0.1:54321` e a chave que ele mostra.
 
 ## Pastas

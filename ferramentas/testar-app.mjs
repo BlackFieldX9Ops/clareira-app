@@ -34,8 +34,8 @@ try {
   ok("barra: Início · Grupos · + · Mensagens · Perfil", (await A.ev("[...document.querySelectorAll('#barra .aba')].map(a=>a.textContent.replace(/\\d+/g,'').trim()).join('|')")) === "Início|Grupos||Mensagens|Perfil");
 
   // ---------- postar ----------
-  await A.tocarEm(".aba-mais"); ok("+ abre opções (foto, vídeo, áudio, texto, grupo)", await A.esperar("document.querySelectorAll('.folha-opcoes .opc').length===5"));
-  await A.tocarEm(".folha-opcoes .opc:nth-of-type(1)"); await A.esperar("location.hash.startsWith('#/postar')");
+  await A.tocarEm(".aba-mais"); ok("+ abre opções (Clarão, foto, vídeo, áudio, texto, grupo)", await A.esperar("document.querySelectorAll('.folha-opcoes .opc').length===6"));
+  await A.tocarEm(".folha-opcoes .opc:nth-of-type(2)"); await A.esperar("location.hash.startsWith('#/postar')");
   await A.arquivo("#arq", F("foto-teste.jpg")); ok("prévia da foto escolhida", await A.esperar("!!document.querySelector('#previa img')"));
   await A.digitar("[name=legenda]", "Pôr do sol no parque 🌅 #teste"); await A.print(`${PR}/04-postar-foto.png`);
   await A.tocarEm("#btnPub"); ok("foto publicada abre o post", await A.esperar("location.hash.startsWith('#/post/') && !!document.querySelector('.post-m img')", 15000));
@@ -138,8 +138,112 @@ try {
   ok("Sistema escuro é seguido", await A.ev("getComputedStyle(document.body).backgroundColor==='rgb(15, 22, 38)'"));
   await A.tema("light"); await sleep(300); ok("Sistema claro é seguido", await A.ev("getComputedStyle(document.body).backgroundColor==='rgb(244, 247, 253)'"));
 
+
+  // ---------- Clarões (24 h) ----------
+  const sim = (T) => T.ev("window.confirm=()=>true");
+  const opcao = async (T, texto) => { const achou = await T.ev(`(()=>{const o=[...document.querySelectorAll('.folha-opcoes .opc')].find(x=>x.innerText.includes(${JSON.stringify(texto)}));if(!o)return false;o.setAttribute('data-teste','opc');return true})()`); if (!achou) { console.log("    (opção não encontrada:", texto + ")"); return false; } await T.tocarEm("[data-teste=opc]"); return true; };
+  const marcar = (T, sel, texto, nome) => T.ev(`(()=>{const o=[...document.querySelectorAll(${JSON.stringify(sel)})].find(x=>x.innerText.includes(${JSON.stringify(texto)}));if(!o)return false;o.setAttribute('data-teste',${JSON.stringify(nome)});return true})()`);
+  await A.ir(URL0 + "#/inicio", 1500);
+  ok("Início mostra a faixa de Clarões com “Seu Clarão”", await A.esperar("!!document.querySelector('.faixa [data-clarao=eu] .anel.sem')"));
+  await A.tocarEm("[data-clarao=eu]"); ok("“Seu Clarão” abre o postar já no destino Clarão", await A.esperar("location.hash.startsWith('#/postar') && !!document.querySelector('[data-g=clarao].on')"));
+  await A.arquivo("#arq", F("foto-teste.jpg")); await A.esperar("!!document.querySelector('#previa img')"); await A.digitar("[name=legenda]", "Meu primeiro Clarão ☀️");
+  await A.tocarEm("#btnPub"); ok("Clarão publicado volta ao Início com anel azul", await A.esperar("location.hash==='#/inicio' && !!document.querySelector('[data-clarao=eu] .anel:not(.sem)')", 15000));
+  await sleep(500); await A.print(`${PR}/15-claroes-faixa.png`);
+  await B.ir(URL0 + "#/inicio", 1800);
+  ok("B (que segue A) vê o Clarão de A na faixa", await B.esperar(`!!${JSON.stringify(A_.nome.split(" ")[0])} && [...document.querySelectorAll('.faixa a[data-clarao]')].some(a=>a.innerText.includes(${JSON.stringify(A_.nome.split(" ")[0])}) && a.dataset.clarao!=='eu' && a.querySelector('.anel:not(.visto)'))`, 8000));
+  await marcar(B, ".faixa a[data-clarao]", A_.nome.split(" ")[0], "clA"); await B.tocarEm("[data-teste=clA]");
+  ok("B abre o Clarão em tela cheia", await B.esperar("location.hash.startsWith('#/clarao/') && !!document.querySelector('.story #clMidia img') && document.querySelector('#clLegenda').textContent.includes('Meu primeiro Clarão')", 8000));
+  await sleep(700); await B.print(`${PR}/16-clarao-tela-cheia.png`);
+  const hClA = await B.ev("location.hash");
+  ok("Clarão passa sozinho depois de 5 s", await B.esperar(`location.hash!==${JSON.stringify(hClA)}`, 9000));
+  await B.ir(URL0 + "#/inicio", 1500);
+  ok("anel do Clarão de A fica cinza (visto) para B", await B.esperar(`[...document.querySelectorAll('.faixa a[data-clarao]')].some(a=>a.innerText.includes(${JSON.stringify(A_.nome.split(" ")[0])}) && a.querySelector('.anel.visto'))`, 8000));
+  await A.ir(URL0 + "#/inicio", 1500); await A.tocarEm("[data-clarao=eu]");
+  ok("A vê “1 visualização” no próprio Clarão", await A.esperar("location.hash.startsWith('#/clarao/') && document.querySelector('#clVistas')?.innerText.includes('1 visualização')", 8000));
+  await A.tocarEm("#clVistas"); ok("lista de quem viu mostra B", await A.esperar(`document.querySelector('.folha-opcoes')?.innerText.includes(${JSON.stringify(B_.nome)})`, 6000));
+  await sleep(400); await A.print(`${PR}/17-clarao-visualizacoes.png`);
+
+  // ---------- denúncias ----------
+  await B.ir(URL0 + "#/chat/" + chat1, 1800);
+  await marcar(B, "#chat .bol:not(.eu) .b[data-a=menuMsg]", "Tudo ótimo", "msgA"); await B.tocarEm("[data-teste=msgA]");
+  ok("tocar na mensagem de outra pessoa abre “Denunciar mensagem”", await opcao(B, "Denunciar mensagem"));
+  ok("tela de denúncia com 7 motivos", await B.esperar("location.hash.startsWith('#/denunciar/mensagem/') && document.querySelectorAll('.motivo').length===7"));
+  await B.tocarEm("#btnDen"); ok("sem motivo mostra erro", await B.esperar("document.querySelector('.erro')?.textContent.includes('Escolha um motivo')"));
+  await B.tocarEm("[data-a=motivo][data-k=assedio]"); await B.digitar("#denDet", "Teste automatizado de denúncia");
+  await B.print(`${PR}/18-denunciar.png`);
+  await B.tocarEm("#btnDen"); ok("denúncia enviada volta para o chat", await B.esperar("location.hash.startsWith('#/chat/') && document.querySelector('.toast')?.textContent.includes('Denúncia enviada')", 8000));
+
+  await B.ir(URL0 + "#/postar?tipo=texto", 1500); await B.digitar("[name=legenda]", "Post do Bruno para moderar"); await B.tocarEm("#btnPub");
+  await B.esperar("location.hash.startsWith('#/post/')", 10000); const postB = (await B.ev("location.hash")).split("/").pop();
+  await A.ir(URL0 + "#/post/" + postB, 1500); await A.tocarEm("[data-a=menuPost]");
+  ok("A denuncia o post de B pelo menu ⋯", await opcao(A, "Denunciar post"));
+  await A.esperar("location.hash.startsWith('#/denunciar/post/')"); await A.tocarEm("[data-a=motivo][data-k=spam]"); await A.tocarEm("#btnDen");
+  ok("denúncia do post enviada", await A.esperar("location.hash.startsWith('#/post/')", 8000));
+  await A.ir(URL0 + "#/post/" + postB, 1200); await A.tocarEm("[data-a=menuPost]"); await opcao(A, "Denunciar post");
+  await A.esperar("location.hash.startsWith('#/denunciar/post/')"); await A.tocarEm("[data-a=motivo][data-k=spam]"); await A.tocarEm("#btnDen");
+  ok("denunciar de novo avisa que já foi denunciado", await A.esperar("document.querySelector('.erro')?.textContent.includes('já denunciou')", 8000));
+
+  // ---------- moderação ----------
+  if (SEPARAR) {
+    const { execSync } = await import("node:child_process");
+    execSync(`psql "${process.env.E2E_DB || "postgresql://postgres@127.0.0.1:54329/clareira_e2e"}" -qc "update public.perfis set moderador = true where usuario = '${A_.usuario}'"`);
+    await A.ev("setTimeout(()=>location.reload(),50),1"); await sleep(2500);
+  }
+  await A.ir(URL0 + "#/ajustes", 1500); ok("Ajustes mostra “Moderação” para quem é da moderação", await A.esperar("!!document.querySelector('a[href=\"#/moderacao\"]')"));
+  await A.tocarEm('a[href="#/moderacao"]'); ok("fila de moderação mostra as 2 denúncias", await A.esperar("document.querySelectorAll('.den').length===2", 8000));
+  ok("denúncia mostra o trecho denunciado", await A.ev("[...document.querySelectorAll('.den .trecho')].some(t=>t.textContent.includes('Post do Bruno para moderar'))"));
+  await A.print(`${PR}/19-moderacao.png`);
+  await marcar(A, ".den", "Post do Bruno", "denPost"); await A.tocarEm("[data-teste=denPost] [data-acao=ocultar]");
+  ok("moderação oculta o post", await A.esperar("document.querySelectorAll('.den').length===1", 8000));
+  await A.tocarEm(".den [data-acao=descartar]"); ok("moderação descarta a outra denúncia", await A.esperar("document.querySelectorAll('.den').length===0 && document.body.innerText.includes('Nenhuma denúncia aberta')", 8000));
+  await A.tocarEm("[data-a=abaMod][data-k=resolvidas]"); ok("aba Resolvidas guarda o histórico", await A.esperar("document.querySelectorAll('.den').length>=2", 8000));
+  await B.ir(URL0 + "#/inicio", 800); await B.ir(URL0 + "#/post/" + postB, 1500); ok("autor vê o aviso “Oculto pela moderação”", await B.esperar("document.body.innerText.includes('Oculto pela moderação')", 8000));
+  await B.print(`${PR}/20-post-oculto.png`);
+
+  // ---------- silenciar ----------
+  await B.ir(URL0 + "#/perfil/" + A_.usuario, 1500); await B.tocarEm("[data-a=menuPerfil]"); ok("B silencia A pelo ⋯ do perfil", await opcao(B, "Silenciar"));
+  await B.esperar("document.body.innerText.includes('Silenciado')", 6000);
+  await B.ir(URL0 + "#/inicio", 1800); ok("posts de A somem do Início de B", await B.esperar("!!document.querySelector('#tela') && !document.body.innerText.includes('Pôr do sol no parque')", 6000) && !(await B.ev("document.body.innerText.includes('Pôr do sol no parque')")));
+  await B.ir(URL0 + "#/perfil/" + A_.usuario, 1500); await B.tocarEm("[data-a=menuPerfil]"); await opcao(B, "Tirar do silêncio");
+  await B.ir(URL0 + "#/inicio", 1800); ok("tirar do silêncio traz os posts de volta", await B.esperar("document.body.innerText.includes('Pôr do sol no parque')", 6000));
+
+  // ---------- bloquear ----------
+  await A.ir(URL0 + "#/perfil/" + B_.usuario, 1500); await sim(A); await A.tocarEm("[data-a=menuPerfil]"); ok("A bloqueia B pelo ⋯ do perfil", await opcao(A, "Bloquear"));
+  ok("perfil mostra “Você bloqueou esta pessoa”", await A.esperar("document.body.innerText.includes('Você bloqueou esta pessoa') && !!document.querySelector('[data-a=desbloquear]')", 8000));
+  await A.print(`${PR}/21-bloqueado.png`);
+  await B.ir(URL0 + "#/perfil/" + A_.usuario, 1500); ok("B não vê mais o perfil de A", await B.esperar("document.body.innerText.includes('Perfil indisponível')", 8000));
+  await B.ir(URL0 + "#/inicio", 1500); ok("posts de A somem do Início de B", !(await B.ev("document.body.innerText.includes('Pôr do sol no parque')")));
+  await B.ir(URL0 + "#/chat/" + chat1, 1800);
+  if (await B.ev("!!document.querySelector('#msg')")) { await B.digitar("#msg", "Mensagem depois do bloqueio"); await B.tocarEm("#btnEnv"); }
+  ok("B não consegue mandar mensagem para A", await B.esperar("!document.querySelector('#chat .bol.eu:not(.enviando)')?.innerText.includes('Mensagem depois do bloqueio') && ([...document.querySelectorAll('#chat .bol.eu')].every(b=>!b.innerText.includes('Mensagem depois do bloqueio')))", 8000));
+  await A.ir(URL0 + "#/ajustes", 1200); await A.tocarEm('a[href="#/bloqueados"]');
+  ok("Ajustes → Bloqueados lista B", await A.esperar(`location.hash==='#/bloqueados' && document.body.innerText.includes(${JSON.stringify(B_.nome)})`, 6000));
+  await A.tocarEm("[data-a=desbloq]"); ok("A desbloqueia B", await A.esperar(`!document.body.innerText.includes(${JSON.stringify(B_.nome)})`, 6000));
+  await B.ir(URL0 + "#/perfil/" + A_.usuario, 1500); ok("depois de desbloquear, B volta a ver o perfil de A", await B.esperar(`document.body.innerText.includes(${JSON.stringify(A_.nome)}) && !document.body.innerText.includes('Perfil indisponível')`, 8000));
+
+  // ---------- ferramentas de admin do grupo ----------
+  await B.ir(URL0 + "#/postar?tipo=texto&grupo=" + grupoId, 1500); await B.digitar("[name=legenda]", "Recado do Bruno no grupo"); await B.tocarEm("#btnPub");
+  await B.esperar("location.hash.startsWith('#/post/')", 10000);
+  await A.ir(URL0 + "#/grupo/" + grupoId, 1500); await A.esperar("document.body.innerText.includes('Recado do Bruno no grupo')", 6000);
+  await sim(A); await marcar(A, ".post", "Recado do Bruno", "pB"); await A.tocarEm("[data-teste=pB] [data-a=menuPost]");
+  ok("admin do grupo vê “Apagar post (admin)” no post de outra pessoa", await opcao(A, "Apagar post (admin)"));
+  ok("admin apaga o post do grupo", await A.esperar("!document.body.innerText.includes('Recado do Bruno no grupo')", 8000));
+  await A.ir(URL0 + "#/grupo/" + grupoId, 1500); ok("post apagado não volta", !(await A.ev("document.body.innerText.includes('Recado do Bruno no grupo')")));
+  await A.tocarEm("[data-a=sairGrupo]"); await opcao(A, "Editar grupo"); await A.esperar("location.hash.endsWith('/editar')");
+  await A.digitar("[name=descricao]", "Descrição editada pelo admin"); await A.tocarEm("form[data-a=salvarGrupo] button[type=submit]");
+  ok("admin edita o grupo", await A.esperar(`location.hash==='#/grupo/${grupoId}' && document.body.innerText.includes('Descrição editada pelo admin')`, 8000));
+  await A.tocarEm("[data-a=sairGrupo]"); await opcao(A, "Membros e admins"); await A.esperar("location.hash.endsWith('/membros')");
+  await A.tocarEm("[data-a=menuMembro]"); await opcao(A, "Tornar admin");
+  ok("admin promove B a admin", await A.esperar(`[...document.querySelectorAll('[data-membro]')].some(l=>l.innerText.includes(${JSON.stringify(B_.nome)}) && l.innerText.includes('admin'))`, 8000));
+  await A.print(`${PR}/22-grupo-membros.png`);
+  await sim(A); await A.tocarEm("[data-a=menuMembro]"); await opcao(A, "Remover do grupo");
+  ok("admin remove B do grupo", await A.esperar(`![...document.querySelectorAll('[data-membro]')].some(l=>l.innerText.includes(${JSON.stringify(B_.nome)}))`, 8000));
+  await A.digitar("[name=q]", B_.usuario); await A.ev("document.querySelector('form[data-a=buscarAdd]').requestSubmit()");
+  await A.esperar("!!document.querySelector('[data-a=addMembro]')", 6000); await A.tocarEm("[data-a=addMembro]");
+  ok("admin adiciona B de volta pela busca", await A.esperar(`[...document.querySelectorAll('[data-membro]')].some(l=>l.innerText.includes(${JSON.stringify(B_.nome)}))`, 8000));
+
   // ---------- rotas: sem tela vazia e sem rolagem lateral ----------
-  for (const r of ["inicio", "buscar", "notificacoes", "ajustes", "perfil", "perfil/" + B_.usuario, "perfil/" + A_.usuario + "/seguidores", "editar-perfil", "grupos", "criar-grupo", "grupo/" + grupoId, "grupo/" + grupoId + "/membros", "mensagens", "nova-conversa", "chat/" + chat1, "chat/" + chatGrupo, "post/" + postFoto, "postar?tipo=foto", "postar?tipo=audio"]) {
+  for (const r of ["inicio", "buscar", "notificacoes", "ajustes", "perfil", "perfil/" + B_.usuario, "perfil/" + A_.usuario + "/seguidores", "editar-perfil", "grupos", "criar-grupo", "grupo/" + grupoId, "grupo/" + grupoId + "/membros", "mensagens", "nova-conversa", "chat/" + chat1, "chat/" + chatGrupo, "post/" + postFoto, "postar?tipo=foto", "postar?tipo=audio", "postar?destino=clarao&tipo=foto", "bloqueados", "moderacao", "grupo/" + grupoId + "/editar", "denunciar/post/" + postFoto]) {
     for (const t of ["light", "dark"]) {
       await A.tema(t); await A.ir(URL0 + "#/" + r, 1100);
       const len = await A.ev("document.querySelector('#tela').innerText.length"); if (len < 20) { console.log("  ✗ tela vazia:", r, t); falhas++; }
