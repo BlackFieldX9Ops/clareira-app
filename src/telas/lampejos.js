@@ -1,5 +1,6 @@
 // Lampejos: vídeos curtos em tela cheia (rolar para cima/baixo) + câmera para gravar.
 import { api } from "../api/index.js";
+import { selo } from "../v05.js";
 import { $, $$, icon, av, esc, toast, folhaOpcoes } from "../ui.js";
 import { trocar, voltar } from "../main.js";
 import { denunciar } from "./seguranca.js";
@@ -23,7 +24,7 @@ export async function telaLampejos(_p, q = {}) {
         <button data-a="lpMais" data-id="${l.id}" data-meu="${l.autor.id === eu.id ? 1 : ""}" aria-label="Mais opções">${icon("more")}</button>
       </div>
       <div class="lp-info">
-        <div class="lp-quem"><a href="#/perfil/${esc(l.autor.usuario || l.autor.id)}">${av(l.autor, 32)}<b>${esc(l.autor.usuario || l.autor.nome)}</b></a>
+        <div class="lp-quem"><a href="#/perfil/${esc(l.autor.usuario || l.autor.id)}">${av(l.autor, 32)}<b>${esc(l.autor.usuario || l.autor.nome)}${selo(l.autor)}</b></a>
           ${l.autor.id !== eu.id && !l.sigo ? `<button class="lp-seguir" data-a="lpSeguir" data-id="${l.autor.id}">Seguir</button>` : ""}</div>
         ${l.legenda ? `<p class="lp-leg" data-a="lpLeg">${esc(l.legenda)}</p>` : ""}
         <small>${icon("eye")}${conta(l.vistas)} ${l.vistas === 1 ? "visualização" : "visualizações"}${l.oculto ? " · oculto pela moderação" : ""}</small>

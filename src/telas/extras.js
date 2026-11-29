@@ -1,6 +1,6 @@
 // Buscar pessoas, notificações e ajustes (tema, conta, sair).
 import { api } from "../api/index.js";
-import { icon, av, esc, tempo, toast, topo, vazio } from "../ui.js";
+import { $, icon, av, esc, tempo, toast, topo, vazio } from "../ui.js";
 import { render, aplicarTema, atualizarBadges, trocar } from "../main.js";
 import { linhaPessoa, seguirLinha } from "./perfil.js";
 import { sair } from "./conta.js";
@@ -30,30 +30,55 @@ export async function telaNotificacoes() {
     depois: () => { api.marcarNotificacoesLidas().then(atualizarBadges); } };
 }
 
+const ajSec = (ic, t, inner) => `<div class="aj-bloco"><div class="sec aj-sec"><h2>${icon(ic)}${t}</h2></div>${inner}</div>`;
+const filtrarAjustes = (raiz, q0) => {
+  const q = (q0 || "").trim().toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+  raiz.querySelectorAll(".aj-bloco").forEach((bloco) => {
+    const titulo = (bloco.querySelector("h2")?.innerText || "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+    const bateTitulo = !q || titulo.includes(q);
+    let n = 0;
+    bloco.querySelectorAll(".aj-item").forEach((item) => {
+      const txt = (item.innerText || "").toLowerCase().normalize("NFD").replace(/\p{M}/gu, "");
+      const ok = !q || bateTitulo || txt.includes(q);
+      item.hidden = !ok;
+      if (ok) n++;
+    });
+    bloco.hidden = !!q && n === 0;
+  });
+};
+
 export async function telaAjustes() {
   const eu = api.eu(), s = await api.sessao(); const t = localStorage.getItem("clareira-tema") || "sistema";
   return { nav: "perfil", html: `${topo("Ajustes e privacidade", { voltar: "#/perfil" })}
-    <div class="sec"><h2>Sua conta</h2></div>
-    <div class="cartao">${linhaLink("#/editar-perfil", "user", esc(eu.nome), `@${esc(eu.usuario)} · editar perfil`)}
-      ${linhaLink("#/nova-senha", "lock", "E-mail e senha", esc(s?.user?.email || ""))}</div>
-    <div class="sec"><h2>Como você usa a Clareira</h2></div>
-    <div class="cartao">${linhaLink("#/ajustes-notificacoes", "bell", "Notificações", "Push no celular e o que avisar")}
-      ${linhaLink(`#/perfil/${esc(eu.usuario)}?aba=salvos`, "salvar", "Salvos", "Posts que você guardou")}
-      ${linhaLink("#/encontros", "calendario", "Encontros", "Sua agenda de eventos")}</div>
-    <div class="sec"><h2>Quem pode ver e falar com você</h2></div>
-    <div class="cartao">${linhaLink("#/privacidade", "lock", "Privacidade", "Conta privada, mensagens e comentários")}
-      ${linhaLink("#/bloqueados", "ban", "Bloqueados e silenciados")}
-      ${eu.moderador ? linhaLink("#/moderacao", "shield", "Moderação", "Denúncias e pedidos de revisão") : ""}</div>
-    <div class="sec"><h2>Aparência</h2></div>
-    <div class="pad"><div class="seg" role="radiogroup" aria-label="Tema">${[["sistema", "Sistema"], ["claro", "Claro"], ["escuro", "Escuro"]].map(([k, l]) => `<button role="radio" aria-checked="${t === k}" class="${t === k ? "on" : ""}" data-a="tema" data-k="${k}">${l}</button>`).join("")}</div></div>
-    <div class="cartao" style="margin-top:10px"><div class="linha">${icon("globe")}<span class="meio"><b>Idioma</b><small>Português (Brasil) · outros idiomas em breve</small></span></div></div>
-    <div class="sec"><h2>Sobre</h2></div>
-    <div class="cartao">${linhaLink("#/sobre", "info", "Sobre a Clareira", `Versão 0.4${api.modo === "demo" ? " · modo demonstração" : ""}`)}${linhaLink("#/termos", "doc", "Termos de uso")}${linhaLink("#/politica-privacidade", "shield", "Política de privacidade")}</div>
-    <div class="pad" style="display:grid;gap:10px;padding:14px 14px 30px">
-      <button class="btn suave bloco" data-a="sair">${icon("logout")}Sair da conta</button>
-      <a class="btn perigo bloco suave-perigo" href="#/excluir-conta">${icon("trash")}Excluir conta</a>
-      ${api.modo === "demo" ? `<button class="btn perigo bloco" data-a="zerarDemo">${icon("trash")}Apagar dados da demonstração</button>` : ""}
+    <form class="aj-busca" role="search" onsubmit="return false"><label class="aj-busca-campo">${icon("search")}<input class="entrada" id="ajBusca" type="search" placeholder="Buscar ajustes" enterkeyhint="search" autocomplete="off"></label></form>
+    ${ajSec("user", "Conta", `<div class="cartao">
+      ${linhaLink("#/editar-perfil", "user", esc(eu.nome), `@${esc(eu.usuario)} · editar perfil`, "aj-item")}
+      ${linhaLink("#/nova-senha", "lock", "E-mail e senha", esc(s?.user?.email || ""), "aj-item")}
+    </div>`)}
+    ${ajSec("shield", "Privacidade e segurança", `<div class="cartao">
+      ${linhaLink("#/privacidade", "lock", "Privacidade", "Conta privada, mensagens e comentários", "aj-item")}
+      ${linhaLink("#/bloqueados", "ban", "Bloqueados e silenciados", "", "aj-item")}
+      ${eu.moderador ? linhaLink("#/moderacao", "shield", "Moderação", "Denúncias e pedidos de revisão", "aj-item") : ""}
+    </div>`)}
+    ${ajSec("bell", "Notificações", `<div class="cartao">${linhaLink("#/ajustes-notificacoes", "bell", "Notificações", "Push no celular e o que avisar", "aj-item")}</div>`)}
+    ${ajSec("paleta", "Aparência", `<div class="aj-item pad aj-tema"><div class="seg" role="radiogroup" aria-label="Tema">${[["sistema", "Sistema"], ["claro", "Claro"], ["escuro", "Escuro"]].map(([k, l]) => `<button role="radio" aria-checked="${t === k}" class="${t === k ? "on" : ""}" data-a="tema" data-k="${k}">${l}</button>`).join("")}</div></div>
+      <div class="cartao"><div class="linha aj-item">${icon("globe")}<span class="meio"><b>Idioma</b><small>Português (Brasil) · outros idiomas em breve</small></span></div></div>`)}
+    ${ajSec("chat", "Conversas", `<div class="cartao">${linhaLink("#/ajustes-conversas", "chat", "Conversas", "Quem pode te mandar mensagem", "aj-item")}</div>`)}
+    ${ajSec("caixa", "Armazenamento e dados", `<div class="cartao">${linhaLink("#/ajustes-dados", "caixa", "Armazenamento e dados", "Cache deste aparelho", "aj-item")}
+      ${linhaLink(`#/perfil/${esc(eu.usuario)}?aba=salvos`, "salvar", "Salvos", "Posts que você guardou", "aj-item")}
+      ${linhaLink("#/encontros", "calendario", "Encontros", "Sua agenda de eventos", "aj-item")}
+    </div>`)}
+    ${ajSec("info", "Ajuda e sobre", `<div class="cartao">
+      ${linhaLink("#/sobre", "info", "Sobre a Clareira", `Versão 0.4${api.modo === "demo" ? " · modo demonstração" : ""}`, "aj-item")}
+      ${linhaLink("#/termos", "doc", "Termos de uso", "", "aj-item")}
+      ${linhaLink("#/politica-privacidade", "shield", "Política de privacidade", "", "aj-item")}
+    </div>`)}
+    <div class="aj-bloco aj-sair pad" style="display:grid;gap:10px;padding:14px 14px 30px">
+      <button class="btn suave bloco aj-item" data-a="sair">${icon("logout")}Sair da conta</button>
+      <a class="btn perigo bloco suave-perigo aj-item" href="#/excluir-conta">${icon("trash")}Excluir conta</a>
+      ${api.modo === "demo" ? `<button class="btn perigo bloco aj-item" data-a="zerarDemo">${icon("trash")}Apagar dados da demonstração</button>` : ""}
     </div>`,
+    depois: (el) => { $("#ajBusca", el)?.addEventListener("input", (e) => filtrarAjustes(el, e.target.value)); },
     acoes: {
       tema: (el) => { localStorage.setItem("clareira-tema", el.dataset.k); aplicarTema(); render(); toast(el.dataset.k === "sistema" ? "Tema: segue o celular" : el.dataset.k === "claro" ? "Tema claro" : "Tema escuro"); },
       sair: () => sair(),

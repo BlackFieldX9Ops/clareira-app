@@ -4,6 +4,7 @@ import { $, $$, icon, av, esc, tempo, linkify, midiaHTML, marca, vazio, toast, f
 import { render, voltar } from "../main.js";
 import { faixaClaroes } from "./claroes.js";
 import { denunciar } from "./seguranca.js";
+import { selo, enqueteHTML, botaoTextoHTML, cabecalhoCidade, carregarEscopo, escopoSalvo, salvarEscopo, trocarMinhaCidade } from "../v05.js";
 
 let filtro = "tudo";
 const carrossel = (p) => { const fotos = [p.midia_url, ...p.extras];
@@ -19,12 +20,14 @@ export function postHTML(p, { detalhe = false, adm = false } = {}) {
   const eu = api.eu();
   return `<article class="post" data-post="${p.id}">
     <div class="post-h"><a href="#/perfil/${esc(p.autor.usuario || p.autor.id)}">${av(p.autor, 38)}</a>
-      <div class="quem"><a href="#/perfil/${esc(p.autor.usuario || p.autor.id)}"><b>${esc(p.autor.nome)}</b></a>
-        <span>${p.grupo ? `<a class="grp" href="#/grupo/${p.grupo.id}">${esc(p.grupo.nome)}</a> · ` : ""}${tempo(p.criado_em)}</span></div>
+      <div class="quem"><a href="#/perfil/${esc(p.autor.usuario || p.autor.id)}"><b>${esc(p.autor.nome)}</b>${selo(p.autor)}</a>
+        <span>${p.grupo ? `<a class="grp" href="#/grupo/${p.grupo.id}">${esc(p.grupo.nome)}</a> · ` : ""}${tempo(p.criado_em)}${p.cidade_id && !p.grupo ? ` · <span class="cidade-tag" data-cid-tag="${p.cidade_id}"></span>` : ""}</span></div>
       <button class="ibtn liso" data-a="menuPost" data-id="${p.id}" data-meu="${p.autor.id === eu?.id ? 1 : ""}" data-adm="${adm || eu?.moderador ? 1 : ""}" aria-label="Mais opções">${icon("more")}</button></div>
     ${p.oculto ? `<p class="pad"><span class="tag alerta">${icon("eye")}Oculto pela moderação · só o autor e a moderação veem</span></p>` : ""}
     ${p.legenda ? `<p class="post-t">${linkify(p.legenda)}</p>` : ""}
+    ${p.enquete ? enqueteHTML(p.id, p.enquete) : ""}
     ${p.extras?.length ? carrossel(p) : p.midia_url ? `<div class="post-m ${p.midia_tipo === "audio" ? "audio" : ""}">${midiaHTML(p.midia_tipo, p.midia_url, p.legenda)}</div>` : ""}
+    ${botaoTextoHTML("post", p, p.autor.id === eu?.id)}
     ${p.marcados?.length ? `<p class="post-marc">${icon("marcado")}com ${p.marcados.map((m) => `<a href="#/perfil/${esc(m.usuario || m.id)}">${esc(m.nome.split(" ")[0])}</a>`).join(", ")}</p>` : ""}
     <div class="post-a">
       <button class="act ${p.curti ? "on" : ""}" data-a="curtir" data-id="${p.id}" aria-pressed="${p.curti}" aria-label="Curtir">${icon("heart")}<span>${p.curtidas}</span></button>
@@ -39,22 +42,27 @@ export function postHTML(p, { detalhe = false, adm = false } = {}) {
 }
 
 export async function telaInicio() {
-  const [posts, cls] = await Promise.all([api.feed(), api.claroes().catch(() => [])]);
-  const vis = posts.filter((p) => filtro === "tudo" || (filtro === "grupos" ? p.grupo : !p.grupo));
+  const escopo = filtro === "cidade" ? await carregarEscopo() : null;
+  const [posts, cls] = await Promise.all([escopo ? api.feed({ escopo }).catch(() => []) : api.feed(), api.claroes().catch(() => [])]);
+  const vis = posts.filter((p) => filtro === "tudo" || filtro === "cidade" || (filtro === "grupos" ? p.grupo : !p.grupo));
+  const semCidade = escopo && escopo !== "brasil" && !api.eu()?.cidade_id;
   return { nav: "inicio", html: `<header class="topo topo-inicio">${marca()}<span class="cresce"></span>
       <a class="ibtn liso" href="#/lampejos" aria-label="Lampejos: vídeos curtos" data-lampejos>${icon("lampejo")}</a>
       <a class="ibtn liso" href="#/buscar" aria-label="Buscar pessoas">${icon("search")}</a>
       <a class="ibtn liso" href="#/notificacoes" aria-label="Notificações">${icon("bell")}<span class="badge" data-badge-notif hidden></span></a></header>
     ${api.eu()?.suspenso ? `<a class="pf-painel alerta" href="#/suspensa">${icon("shield")}<span><b>Sua conta está suspensa</b><small>Toque para entender e pedir revisão</small></span>${icon("chevright")}</a>` : ""}
     ${faixaClaroes(cls)}
-    <div class="chips">${[["tudo", "Tudo", "star"], ["grupos", "Meus grupos", "users"], ["amigos", "Quem eu sigo", "link"]].map(([k, l, ic]) => `<button class="chip ${filtro === k ? "on" : ""}" data-a="filtro" data-k="${k}">${icon(ic)}${l}</button>`).join("")}</div>
-    <div id="lista">${vis.map((p) => postHTML(p)).join("") || vazio("users", "Seu Início está vazio", "Siga pessoas ou entre em grupos para ver os posts delas aqui, do mais novo para o mais antigo.", `<a class="btn sm" href="#/buscar">Encontrar pessoas</a> <a class="btn sm suave" href="#/grupos">Ver grupos</a>`)}</div>
+    <div class="chips">${[["tudo", "Tudo", "star"], ["cidade", "Minha cidade", "pin"], ["grupos", "Meus grupos", "users"], ["amigos", "Quem eu sigo", "link"]].map(([k, l, ic]) => `<button class="chip ${filtro === k ? "on" : ""}" data-a="filtro" data-k="${k}">${icon(ic)}${l}</button>`).join("")}</div>
+    ${escopo ? await cabecalhoCidade(escopo) : ""}
+    <div id="lista">${vis.map((p) => postHTML(p)).join("") || (semCidade ? "" : escopo ? vazio("pin", escopo === "cidade" ? "Nada na sua cidade ainda" : escopo === "regiao" ? "Nada na sua região ainda" : "Nenhum post com cidade ainda", "Posts públicos marcados com cidade aparecem aqui, do mais novo para o mais antigo. Que tal postar o primeiro?", `<a class="btn sm" href="#/postar?tipo=texto">Postar</a>`) : vazio("users", "Seu Início está vazio", "Siga pessoas ou entre em grupos para ver os posts delas aqui, do mais novo para o mais antigo.", `<a class="btn sm" href="#/buscar">Encontrar pessoas</a> <a class="btn sm suave" href="#/grupos">Ver grupos</a>`))}</div>
     ${posts.length >= 15 ? `<div class="pad" style="padding-bottom:20px"><button class="btn suave bloco" data-a="maisFeed" data-antes="${posts[posts.length - 1].criado_em}">Carregar mais</button></div>` : vis.length ? `<div class="fim">${folha()}<b>Você está em dia.</b><br>Mais recentes primeiro, sem algoritmo escolhendo por você.</div>` : ""}`,
     acoes: {
       filtro: (el) => { filtro = el.dataset.k; render(); },
+      escopo: async (el) => { await salvarEscopo(el.dataset.k); render(); },
+      minhaCidade: async (el, e) => { e?.preventDefault?.(); if (await trocarMinhaCidade()) render(); },
       maisFeed: async (el) => {
-        el.classList.add("carregando"); const mais = await api.feed({ antes: el.dataset.antes });
-        $("#lista").insertAdjacentHTML("beforeend", mais.filter((p) => filtro === "tudo" || (filtro === "grupos" ? p.grupo : !p.grupo)).map((p) => postHTML(p)).join(""));
+        el.classList.add("carregando"); const mais = await api.feed({ antes: el.dataset.antes, escopo: filtro === "cidade" ? escopoSalvo() : null });
+        $("#lista").insertAdjacentHTML("beforeend", mais.filter((p) => filtro === "tudo" || filtro === "cidade" || (filtro === "grupos" ? p.grupo : !p.grupo)).map((p) => postHTML(p)).join(""));
         if (mais.length < 15) el.parentElement.outerHTML = `<div class="fim">${folha()}<b>Isso é tudo.</b></div>`; else { el.dataset.antes = mais[mais.length - 1].criado_em; el.classList.remove("carregando"); }
       },
     } };
@@ -66,7 +74,7 @@ export async function telaPost({ id }) {
   const eu = api.eu(); const adm = p.grupo ? (await api.grupo(p.grupo.id).catch(() => null))?.papel === "admin" : false;
   return { nav: "inicio", semBarra: true, html: `${topo("Post", { voltar: "#/inicio" })}${postHTML(p, { detalhe: true, adm })}
     <div class="sec"><h2>Comentários (${coms.length})</h2></div>
-    <div id="coms">${coms.map((c) => `<div class="linha" style="align-items:flex-start;min-height:0">${av(c.autor, 34)}<div class="meio"><div style="background:var(--card);border-radius:16px;padding:8px 12px;box-shadow:var(--sombra)"><b style="font-size:13.5px">${esc(c.autor.nome)}</b><div style="white-space:pre-wrap;word-break:break-word">${linkify(c.texto)}</div></div>
+    <div id="coms">${coms.map((c) => `<div class="linha" style="align-items:flex-start;min-height:0">${av(c.autor, 34)}<div class="meio"><div style="background:var(--card);border-radius:16px;padding:8px 12px;box-shadow:var(--sombra)"><b style="font-size:13.5px">${esc(c.autor.nome)}${selo(c.autor)}</b><div style="white-space:pre-wrap;word-break:break-word">${linkify(c.texto)}</div></div>
       <small style="margin-top:4px">${tempo(c.criado_em)}${c.oculto ? " · oculto pela moderação" : ""} · <a data-a="menuCom" data-id="${c.id}" data-meu="${c.autor.id === eu?.id ? 1 : ""}" href="#" aria-label="Opções do comentário">mais</a></small></div></div>`).join("") || `<p class="dica pad" style="padding-bottom:12px">Seja a primeira pessoa a comentar.</p>`}</div>
     <form class="compor" data-a="comentar">${av(eu, 38)}<textarea id="cmt" name="texto" rows="1" maxlength="1000" placeholder="Escreva um comentário…" aria-label="Comentário"></textarea>
       <button class="ibtn enviar" type="submit" aria-label="Enviar comentário">${icon("send")}</button></form>`,
