@@ -45,6 +45,8 @@ export function menuPerfil(p) {
     p.bloqueei ? { ic: "ban", t: "Desbloquear", d: "A pessoa volta a ver seu perfil", f: async () => { await api.desbloquear(p.id); toast("Desbloqueado(a)"); render(); } }
       : { ic: "ban", t: "Bloquear", d: "Não vê seu perfil nem posts e não manda mensagem", f: async () => { if (!confirm(`Bloquear ${un}? Vocês deixam de se seguir.`)) return; await api.bloquear(p.id); toast(`${un} bloqueado(a)`); render(); } },
     { ic: "flag", t: "Denunciar perfil", d: "A moderação vai analisar", f: () => denunciar("perfil", p.id) },
+    ...(api.eu()?.moderador ? [p.verificado ? { ic: "shield", t: "Tirar selo de verificado", d: "Moderação", f: async () => { if (!confirm(`Tirar o selo de ${un}?`)) return; await api.definirVerificado(p.id, false); toast("Selo tirado"); render(); } }
+      : { ic: "check", t: "Dar selo de verificado", d: "Moderação · confirme antes que é a pessoa de verdade", f: async () => { if (!confirm(`Dar o selo de verificado para ${un}?`)) return; await api.definirVerificado(p.id, true); toast("Selo de verificado dado"); render(); } }] : []),
   ]);
 }
 

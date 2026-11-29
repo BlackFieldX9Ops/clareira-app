@@ -1,5 +1,7 @@
 // Perfil (o seu e o dos outros), seguidores/seguindo e editar perfil.
 import { api } from "../api/index.js";
+import { lerMeta } from "./clarao-editor.js";
+import { selo, campoCidadeHTML, preencherCampos } from "../v05.js";
 import { $, $$, icon, av, esc, toast, topo, vazio, linkify, tempo, folhaOpcoes, fecharFolha } from "../ui.js";
 import { render, voltar } from "../main.js";
 import { sair } from "./conta.js";
@@ -57,12 +59,12 @@ export async function telaPerfil({ u } = {}, q = {}) {
           ${temClarao ? `<a class="anel" href="#/clarao/${p.id}">${av(p, 84)}</a>` : `<span class="anel sem">${av(p, 84)}</span>`}
           ${meu ? `<a class="pf-mais" href="#/postar?destino=clarao&tipo=foto" aria-label="Novo Clarão">${icon("plus")}</a>` : ""}
         </div>
-        <div class="pf-dir"><h2>${esc(p.nome)}</h2>
+        <div class="pf-dir"><h2>${esc(p.nome)}${selo(p)}</h2>
           <div class="pf-nums"><span><b>${p.posts}</b> ${p.posts === 1 ? "post" : "posts"}</span><a href="#/perfil/${un}/seguidores"><b>${p.seguidores}</b> ${p.seguidores === 1 ? "seguidor" : "seguidores"}</a><a href="#/perfil/${un}/seguindo"><b>${p.seguindo}</b> seguindo</a></div></div>
       </div>
       ${p.meSegue && !meu ? `<span class="tag">Segue você</span>` : ""}
       ${p.bio ? `<p class="bio">${linkify(p.bio)}</p>` : meu ? `<a class="dica" href="#/editar-perfil">+ Adicionar bio</a>` : ""}
-      ${p.localizacao ? `<p class="pf-local">${icon("pin")}${esc(p.localizacao)}</p>` : ""}
+      ${p.cidade_id || p.localizacao ? `<p class="pf-local">${icon("pin")}${p.cidade_id ? `<span data-cid-tag="${p.cidade_id}" data-sem-icone></span>${p.localizacao ? " · " : ""}` : ""}${esc(p.localizacao || "")}</p>` : ""}
       ${links.length ? `<div class="pf-links">${links.slice(0, 2).join("")}${links.length > 2 ? `<button class="chip-link" data-a="maisLinks">Mais ${links.length - 2}</button>` : ""}</div>` : ""}
       ${p.silenciei ? `<span class="tag">${icon("mute")}Silenciado: não aparece no seu Início</span>` : ""}
       ${meu && painel ? `<a class="pf-painel" href="#/painel">${icon("grafico")}<span><b>Seu painel</b><small>${painel.visitas} visualizações do perfil nos últimos 30 dias</small></span>${icon("chevright")}</a>` : ""}
@@ -155,7 +157,7 @@ export async function telaDestaque({ id }, q) {
     clearTimeout(timer); const it = d.itens[i]; const box = $("#dqMidia");
     $$(".story-barras i").forEach((b, k) => { const x = b.firstChild; x.style.transition = "none"; x.style.width = k < i ? "100%" : "0%"; });
     box.innerHTML = it.midia_tipo === "foto" ? `<img src="${esc(it.midia_url)}" alt="">` : it.midia_tipo === "video" ? `<video src="${esc(it.midia_url)}" playsinline autoplay></video>` : `<div class="story-audio">${icon("mic")}<audio src="${esc(it.midia_url)}" autoplay controls></audio></div>`;
-    $("#dqLeg").textContent = it.legenda || "";
+    { const m = lerMeta(it.legenda); const mus = it.musica || m.musica; $("#dqLeg").textContent = (m.legenda || "") + (mus ? `${m.legenda ? " · " : ""}♫ ${mus}` : ""); }
     const ms = it.midia_tipo === "foto" ? 5000 : 15000; const b = $$(".story-barras i")[i].firstChild;
     requestAnimationFrame(() => { b.style.transition = `width ${ms}ms linear`; b.style.width = "100%"; }); timer = setTimeout(prox, ms);
   };
@@ -191,7 +193,7 @@ export async function telaPainel() {
 export async function telaPedidos() {
   const ps = await api.pedidosSeguir();
   return { nav: "perfil", semBarra: true, html: `${topo("Pedidos para seguir", { voltar: "#/perfil" })}
-    ${ps.length ? `<div class="cartao">${ps.map((x) => `<div class="linha" data-ped="${x.id}"><a href="#/perfil/${esc(x.usuario || x.id)}">${av(x, 46)}</a><a class="meio" href="#/perfil/${esc(x.usuario || x.id)}"><b>${esc(x.nome)}</b><small>@${esc(x.usuario)} · ${tempo(x.pedido_em)}</small></a>
+    ${ps.length ? `<div class="cartao">${ps.map((x) => `<div class="linha" data-ped="${x.id}"><a href="#/perfil/${esc(x.usuario || x.id)}">${av(x, 46)}</a><a class="meio" href="#/perfil/${esc(x.usuario || x.id)}"><b>${esc(x.nome)}${selo(x)}</b><small>@${esc(x.usuario)} · ${tempo(x.pedido_em)}</small></a>
       <button class="btn sm" data-a="aceitar" data-id="${x.id}">Aceitar</button><button class="btn sm suave" data-a="recusar" data-id="${x.id}">Recusar</button></div>`).join("")}</div>`
       : vazio("userplus", "Nenhum pedido", "Com a conta privada, quem quiser seguir você pede primeiro e aparece aqui.")}`,
     acoes: {
@@ -210,7 +212,7 @@ export async function telaConexoes({ u, lista }) {
     <div class="cartao">${pessoas.map((x) => linhaPessoa(x, meusSeg.has(x.id), x.id === eu.id)).join("") || `<p class="dica" style="padding:16px">Ninguém por aqui ainda.</p>`}</div>`,
     acoes: { seguirLinha } };
 }
-export const linhaPessoa = (x, sigo, souEu) => `<div class="linha"><a href="#/perfil/${esc(x.usuario || x.id)}">${av(x, 46)}</a><a class="meio" href="#/perfil/${esc(x.usuario || x.id)}"><b>${esc(x.nome)}</b><small>@${esc(x.usuario)}</small></a>
+export const linhaPessoa = (x, sigo, souEu) => `<div class="linha"><a href="#/perfil/${esc(x.usuario || x.id)}">${av(x, 46)}</a><a class="meio" href="#/perfil/${esc(x.usuario || x.id)}"><b>${esc(x.nome)}${selo(x)}</b><small>@${esc(x.usuario)}</small></a>
   ${souEu ? "" : `<button class="btn sm ${sigo ? "suave" : ""}" data-a="seguirLinha" data-id="${x.id}" data-on="${sigo ? 1 : ""}">${sigo ? "Seguindo" : "Seguir"}</button>`}</div>`;
 export async function seguirLinha(el) {
   const on = !el.dataset.on; el.classList.add("carregando");
@@ -236,7 +238,8 @@ export async function telaEditar() {
         ${campo("Bio", "", `<textarea name="bio" maxlength="160" rows="3" placeholder="Fale um pouco de você">${esc(eu.bio || "")}</textarea>`, `<small class="cont" id="bioN">${(eu.bio || "").length}/160</small>`)}
       </div>
       <div class="cartao grupo-ed">
-        ${campo("Localização", "pin", `<input name="localizacao" value="${esc(eu.localizacao || "")}" maxlength="60" placeholder="Cidade, estado">`)}
+        <div class="campo-ed cidade-ed">${campoCidadeHTML({ id: eu.cidade_id, rotulo: "Minha cidade", vazio: "Escolher cidade", nenhuma: "Sem cidade" })}<small class="dica">Usada em “Minha cidade” no Início. Aparece no seu perfil.</small></div>
+        ${campo("Localização", "pin", `<input name="localizacao" value="${esc(eu.localizacao || "")}" maxlength="60" placeholder="Bairro ou outro lugar (opcional)">`)}
         ${campo("Site / link", "link", `<input name="site" value="${esc(eu.site || "")}" maxlength="200" inputmode="url" autocapitalize="none" placeholder="seusite.com.br">`)}
         ${campo("WhatsApp", "whats", `<input name="whatsapp" value="${esc(eu.whatsapp || "")}" maxlength="20" inputmode="tel" placeholder="DDD + número (ex.: 81 99999-0000)">`)}
       </div>
@@ -252,6 +255,7 @@ export async function telaEditar() {
       <button class="btn bloco" type="submit">Salvar</button>
     </form>`,
     depois: (t) => {
+      preencherCampos(t);
       $("#fotoArq", t).addEventListener("change", async (e) => { const f = e.target.files[0]; if (!f) return; if (!f.type.startsWith("image/")) return toast("Escolha uma imagem");
         novaFoto = await prepararFoto(f, 512); $("#fotoAv", t).innerHTML = av({ avatar_url: URL.createObjectURL(novaFoto) }, 88); });
       t.querySelector("[name=bio]").addEventListener("input", (e) => ($("#bioN", t).textContent = `${e.target.value.length}/160`));
@@ -269,7 +273,7 @@ export async function telaEditar() {
       b.classList.add("carregando");
       try {
         await api.atualizarPerfil({ nome: f.nome.value.trim(), usuario, bio: f.bio.value.trim(), avatar: novaFoto, localizacao: f.localizacao.value.trim(), site: f.site.value.trim(), whatsapp: zap,
-          privado: f.privado.checked, nascimento: f.nascimento.value || null, genero: f.genero.value || null });
+          privado: f.privado.checked, nascimento: f.nascimento.value || null, genero: f.genero.value || null, cidadeId: +f.cidade_id.value || null });
         toast("Perfil atualizado"); voltar("#/perfil");
       } catch (e) { err.textContent = e.message; b.classList.remove("carregando"); }
     } } };
