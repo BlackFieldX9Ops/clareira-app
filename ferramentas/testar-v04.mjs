@@ -72,7 +72,11 @@ try {
   await A.ir(URL0 + "#/novo-encontro", 1200);
   await A.digitar("[name=titulo]", "Trilha no Catimbau"); const am = new Date(Date.now() + 3 * 864e5).toISOString().slice(0, 10);
   await A.ev(`(()=>{const d=document.querySelector('[name=dia]');d.value='${am}';d.dispatchEvent(new Event('input',{bubbles:true}));const i=document.querySelector('[name=ini]');i.value='08:00';i.dispatchEvent(new Event('input',{bubbles:true}))})()`);
-  await A.digitar("[name=local]", "Parque Nacional do Catimbau"); await A.digitar("[name=cidade]", "Buíque");
+  await A.digitar("[name=local]", "Parque Nacional do Catimbau");
+  // v0.5: a cidade vem da lista do IBGE
+  await A.tocarEm("[data-campo-cidade] [data-a=campoCidade]"); await A.esperar("!!document.querySelector('#buscaCidade')", 4000); await A.digitar("#buscaCidade", "buique");
+  await A.esperar("!!document.querySelector('#listaCidades [data-cid]')", 6000); await A.tocarEm("#listaCidades [data-cid]");
+  ok("cidade do encontro escolhida na lista (Buíque – PE)", await A.esperar("document.querySelector('[data-campo-cidade] [data-cidade-nome]')?.textContent==='Buíque – PE'", 3000));
   await A.ev("document.querySelector('form[data-a=criar] button[type=submit]').scrollIntoView()"); await A.tocarEm("form[data-a=criar] button[type=submit]");
   ok("encontro criado abre a página dele", await A.esperar("location.hash.startsWith('#/encontro/') && document.body.innerText.includes('Trilha no Catimbau')", 8000));
   const enc = await A.ev("location.hash"); await A.print(`${PR}/v04-encontro.png`);

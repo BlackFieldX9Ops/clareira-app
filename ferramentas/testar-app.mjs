@@ -38,7 +38,7 @@ try {
   ok("barra: Início · Grupos · + · Mensagens · Perfil", (await A.ev("[...document.querySelectorAll('#barra .aba')].map(a=>a.textContent.replace(/\\d+/g,'').trim()).join('|')")) === "Início|Grupos||Mensagens|Perfil");
 
   // ---------- postar ----------
-  await A.tocarEm(".aba-mais"); ok("+ abre opções (Clarão, Lampejo, foto, vídeo, áudio, texto, grupo, encontro)", await A.esperar("document.querySelectorAll('.folha-opcoes .opc').length===8"));
+  await A.tocarEm(".aba-mais"); ok("+ abre opções (Clarão, Lampejo, foto, vídeo, áudio, texto, enquete, encontro, grupo)", await A.esperar("document.querySelectorAll('.folha-opcoes .opc').length===9"));
   await A.tocarEm(".folha-opcoes .opc:nth-of-type(3)"); await A.esperar("location.hash.startsWith('#/postar')");
   await A.arquivo("#arq", F("foto-teste.jpg")); ok("prévia da foto escolhida", await A.esperar("!!document.querySelector('#previa img')"));
   await A.digitar("[name=legenda]", "Pôr do sol no parque 🌅 #teste"); await A.print(`${PR}/04-postar-foto.png`);
