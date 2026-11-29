@@ -1,5 +1,6 @@
 // Clarões: fotos, vídeos e áudios que ficam 24 horas no topo do Início.
 import { api } from "../api/index.js";
+import { trocar } from "../main.js";
 import { $, $$, icon, av, esc, tempo, toast, folhaOpcoes, audioHTML } from "../ui.js";
 import { denunciar } from "./seguranca.js";
 
@@ -29,7 +30,7 @@ export async function telaClarao({ autor }, q) {
     <button class="story-zona esq" data-a="clAnt" aria-label="Anterior"></button><button class="story-zona dir" data-a="clProx" aria-label="Próximo"></button>
     <div class="story-rodape"><p id="clLegenda"></p>${meu ? `<button class="btn sm suave" data-a="clVistas" id="clVistas">${icon("eye")}<span>Visualizações</span></button>` : ""}</div>
   </div>`;
-  const sair = () => { const prox = grupos.slice(gi + 1).find((x) => x.novos && x.autor.id !== eu.id); location.replace(prox ? `#/clarao/${prox.autor.id}` : "#/inicio"); };
+  const sair = () => { const prox = grupos.slice(gi + 1).find((x) => x.novos && x.autor.id !== eu.id); trocar(prox ? `#/clarao/${prox.autor.id}` : "#/inicio"); };
   const mostrar = async () => {
     clearTimeout(timer); timer = null; media?.pause?.(); const it = g.itens[i]; const v = ++vez;
     $$(".story-barras i").forEach((b, k) => { const x = b.firstChild; x.style.transition = "none"; x.style.width = k < i ? "100%" : "0%"; });
@@ -52,7 +53,7 @@ export async function telaClarao({ autor }, q) {
     acoes: {
       clProx: () => proximo(),
       clAnt: () => { if (i > 0) { i--; mostrar(); } else mostrar(); },
-      clFechar: () => location.replace("#/inicio"),
+      clFechar: () => trocar("#/inicio"),
       clVistas: async () => {
         clearTimeout(timer); media?.pause?.(); const vs = await api.vistasClarao(g.itens[i].id);
         folhaOpcoes(vs.length ? `Visto por ${vs.length}` : "Ninguém viu ainda", vs.length ? vs.map((p) => ({ ic: "eye", t: p.nome, d: `@${p.usuario} · ${tempo(p.visto_em)}`, f: () => (location.hash = `#/perfil/${p.usuario || p.id}`) })) : [{ ic: "eye", t: "Quando alguém ver, aparece aqui", f: () => mostrar() }]);
@@ -61,7 +62,7 @@ export async function telaClarao({ autor }, q) {
         clearTimeout(timer); media?.pause?.(); const it = g.itens[i];
         folhaOpcoes("Clarão", meu ? [
           { ic: "plus", t: "Novo Clarão", d: "Foto, vídeo ou áudio", f: () => (location.hash = "#/postar?destino=clarao&tipo=foto") },
-          { ic: "trash", t: "Apagar este Clarão", d: "Some na hora para todo mundo", f: async () => { if (!confirm("Apagar este Clarão?")) return mostrar(); await api.apagarClarao(it.id); toast("Clarão apagado"); g.itens.splice(i, 1); if (!g.itens.length) return location.replace("#/inicio"); i = Math.min(i, g.itens.length - 1); $(".story-barras").innerHTML = g.itens.map(() => "<i><b></b></i>").join(""); mostrar(); } },
+          { ic: "trash", t: "Apagar este Clarão", d: "Some na hora para todo mundo", f: async () => { if (!confirm("Apagar este Clarão?")) return mostrar(); await api.apagarClarao(it.id); toast("Clarão apagado"); g.itens.splice(i, 1); if (!g.itens.length) return trocar("#/inicio"); i = Math.min(i, g.itens.length - 1); $(".story-barras").innerHTML = g.itens.map(() => "<i><b></b></i>").join(""); mostrar(); } },
           { ic: "play", t: "Continuar", f: () => mostrar() },
         ] : [
           { ic: "flag", t: "Denunciar Clarão", d: "A moderação vai analisar", f: () => denunciar("clarao", it.id) },

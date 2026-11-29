@@ -1,7 +1,7 @@
 // Início (feed cronológico), cartão de post, detalhe do post com comentários, player de áudio.
 import { api } from "../api/index.js";
 import { $, $$, icon, av, esc, tempo, linkify, midiaHTML, marca, vazio, toast, folhaOpcoes, folha, fmtDur, topo } from "../ui.js";
-import { render } from "../main.js";
+import { render, voltar } from "../main.js";
 import { faixaClaroes } from "./claroes.js";
 import { denunciar } from "./seguranca.js";
 
@@ -9,7 +9,7 @@ let filtro = "tudo";
 export function postHTML(p, { detalhe = false, adm = false } = {}) {
   const eu = api.eu();
   return `<article class="post" data-post="${p.id}">
-    <div class="post-h"><a href="#/perfil/${esc(p.autor.usuario || p.autor.id)}">${av(p.autor, 44)}</a>
+    <div class="post-h"><a href="#/perfil/${esc(p.autor.usuario || p.autor.id)}">${av(p.autor, 38)}</a>
       <div class="quem"><a href="#/perfil/${esc(p.autor.usuario || p.autor.id)}"><b>${esc(p.autor.nome)}</b></a>
         <span>${p.grupo ? `<a class="grp" href="#/grupo/${p.grupo.id}">${esc(p.grupo.nome)}</a> · ` : ""}${tempo(p.criado_em)}</span></div>
       <button class="ibtn liso" data-a="menuPost" data-id="${p.id}" data-meu="${p.autor.id === eu?.id ? 1 : ""}" data-adm="${adm || eu?.moderador ? 1 : ""}" aria-label="Mais opções">${icon("more")}</button></div>
@@ -29,11 +29,13 @@ export function postHTML(p, { detalhe = false, adm = false } = {}) {
 export async function telaInicio() {
   const [posts, cls] = await Promise.all([api.feed(), api.claroes().catch(() => [])]);
   const vis = posts.filter((p) => filtro === "tudo" || (filtro === "grupos" ? p.grupo : !p.grupo));
-  return { nav: "inicio", html: `<header class="topo" style="min-height:72px">${marca()}<span class="cresce"></span>
-      <a class="ibtn" href="#/buscar" aria-label="Buscar pessoas">${icon("search")}</a>
-      <a class="ibtn" href="#/notificacoes" aria-label="Notificações">${icon("bell")}<span class="badge" data-badge-notif hidden></span></a></header>
+  return { nav: "inicio", html: `<header class="topo topo-inicio">${marca()}<span class="cresce"></span>
+      <a class="ibtn liso" href="#/lampejos" aria-label="Lampejos: vídeos curtos" data-lampejos>${icon("lampejo")}</a>
+      <a class="ibtn liso" href="#/buscar" aria-label="Buscar pessoas">${icon("search")}</a>
+      <a class="ibtn liso" href="#/notificacoes" aria-label="Notificações">${icon("bell")}<span class="badge" data-badge-notif hidden></span></a></header>
     ${faixaClaroes(cls)}
     <div class="chips">${[["tudo", "Tudo", "star"], ["grupos", "Meus grupos", "users"], ["amigos", "Quem eu sigo", "link"]].map(([k, l, ic]) => `<button class="chip ${filtro === k ? "on" : ""}" data-a="filtro" data-k="${k}">${icon(ic)}${l}</button>`).join("")}</div>
+    <a class="compositor" href="#/postar?tipo=texto">${av(api.eu(), 34)}<span class="cp-txt">No que você está pensando?</span><i>${icon("image")}</i></a>
     <div id="lista">${vis.map((p) => postHTML(p)).join("") || vazio("users", "Seu Início está vazio", "Siga pessoas ou entre em grupos para ver os posts delas aqui, do mais novo para o mais antigo.", `<a class="btn sm" href="#/buscar">Encontrar pessoas</a> <a class="btn sm suave" href="#/grupos">Ver grupos</a>`)}</div>
     ${posts.length >= 15 ? `<div class="pad" style="padding-bottom:20px"><button class="btn suave bloco" data-a="maisFeed" data-antes="${posts[posts.length - 1].criado_em}">Carregar mais</button></div>` : vis.length ? `<div class="fim">${folha()}<b>Você está em dia.</b><br>Mais recentes primeiro, sem algoritmo escolhendo por você.</div>` : ""}`,
     acoes: {
@@ -81,7 +83,7 @@ export const acoes = {
   },
   menuPost: (el) => {
     const id = el.dataset.id, itens = [{ ic: "link", t: "Copiar link", f: () => acoes.compartilhar(el) }];
-    if (el.dataset.meu || el.dataset.adm) itens.push({ ic: "trash", t: el.dataset.meu ? "Apagar post" : "Apagar post (admin)", d: "Não dá para desfazer", f: async () => { if (!confirm("Apagar este post?")) return; await api.apagarPost(id); toast("Post apagado"); $(`[data-post="${id}"]`)?.remove(); if (location.hash.startsWith("#/post/")) history.back(); } });
+    if (el.dataset.meu || el.dataset.adm) itens.push({ ic: "trash", t: el.dataset.meu ? "Apagar post" : "Apagar post (admin)", d: "Não dá para desfazer", f: async () => { if (!confirm("Apagar este post?")) return; await api.apagarPost(id); toast("Post apagado"); $(`[data-post="${id}"]`)?.remove(); if (location.hash.startsWith("#/post/")) voltar(); } });
     if (!el.dataset.meu) itens.push({ ic: "flag", t: "Denunciar post", d: "A moderação vai analisar", f: () => denunciar("post", id) });
     folhaOpcoes("Post", itens);
   },

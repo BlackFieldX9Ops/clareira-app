@@ -1,7 +1,7 @@
 // Boas-vindas, cadastro, entrar e recuperar senha.
 import { api } from "../api/index.js";
 import { $, icon, folha, marca, esc, toast } from "../ui.js";
-import { aoEntrar, aoSair } from "../main.js";
+import { aoEntrar, aoSair, trocar, voltar } from "../main.js";
 
 const BASE = import.meta.env.BASE_URL;
 const avisoDemo = () => (api.modo === "demo" ? `<div class="aviso" style="margin:0"><b>Modo demonstração.</b> O servidor ainda não foi conectado: sua conta e seus posts ficam só neste aparelho. Para testar, entre como <b>nina@demo.clareira</b> com a senha <b>demo123</b>, ou crie uma conta.</div>` : "");
@@ -26,7 +26,7 @@ async function enviar(form, fn) {
 }
 
 export function entrar() {
-  return { semBarra: true, html: `<header class="topo"><a class="ibtn liso" href="#/boas-vindas" aria-label="Voltar">${icon("back")}</a></header>
+  return { semBarra: true, html: `<header class="topo"><a class="ibtn liso" href="#/boas-vindas" data-voltar aria-label="Voltar">${icon("back")}</a></header>
     <form class="auth" data-a="entrar" novalidate>${marca()}
       <h2 style="font-size:24px;font-weight:800">Entrar</h2>${avisoDemo()}
       <label class="campo"><span>E-mail</span><input class="entrada" name="email" type="email" autocomplete="email" inputmode="email" required placeholder="voce@email.com"></label>
@@ -38,12 +38,12 @@ export function entrar() {
     </form>`,
     acoes: { entrar: (f) => enviar(f, async () => {
       const d = new FormData(f); await api.entrar({ email: String(d.get("email")).trim(), senha: String(d.get("senha")) });
-      await aoEntrar(); location.hash = "#/inicio";
+      await aoEntrar(); trocar("#/inicio");
     }) } };
 }
 
 export function cadastrar() {
-  return { semBarra: true, html: `<header class="topo"><a class="ibtn liso" href="#/boas-vindas" aria-label="Voltar">${icon("back")}</a></header>
+  return { semBarra: true, html: `<header class="topo"><a class="ibtn liso" href="#/boas-vindas" data-voltar aria-label="Voltar">${icon("back")}</a></header>
     <form class="auth" data-a="cadastrar" novalidate>${marca()}
       <h2 style="font-size:24px;font-weight:800">Criar conta</h2>${avisoDemo()}
       <label class="campo"><span>Seu nome</span><input class="entrada" name="nome" autocomplete="name" required maxlength="60" placeholder="Como as pessoas te conhecem"></label>
@@ -65,22 +65,22 @@ export function cadastrar() {
       if (!d.get("aceito")) throw new Error("Confirme que tem 13 anos ou mais.");
       const r = await api.cadastrar({ email, senha, nome, usuario });
       if (r.precisaConfirmar) { $("#tela").innerHTML = confirmeEmail(email); return; }
-      await api.sessao(); await aoEntrar(); toast("Conta criada! Bem-vinda(o) 💙"); location.hash = "#/inicio";
+      await api.sessao(); await aoEntrar(); toast("Conta criada! Bem-vinda(o) 💙"); trocar("#/inicio");
     }) } };
 }
 const confirmeEmail = (email) => `<div class="vazio" style="padding-top:90px">${icon("check")}<b>Confirme seu e-mail</b><p>Enviamos um link para <b>${esc(email)}</b>. Abra o e-mail, toque no link e depois entre na Clareira.</p><a class="btn" href="#/entrar">Ir para Entrar</a></div>`;
 
 export function recuperar() {
-  return { semBarra: true, html: `<header class="topo"><a class="ibtn liso" href="#/entrar" aria-label="Voltar">${icon("back")}</a><h1>Recuperar senha</h1></header>
+  return { semBarra: true, html: `<header class="topo"><a class="ibtn liso" href="#/entrar" data-voltar aria-label="Voltar">${icon("back")}</a><h1>Recuperar senha</h1></header>
     <form class="auth" data-a="recuperar" novalidate><p class="dica" style="font-size:14.5px">Digite o e-mail da sua conta. Vamos enviar um link para você criar uma senha nova.</p>
       <label class="campo"><span>E-mail</span><input class="entrada" name="email" type="email" required autocomplete="email"></label>
       <p class="erro" role="alert"></p><button class="btn bloco" type="submit">Enviar link</button></form>`,
     acoes: { recuperar: (f) => enviar(f, async () => { await api.recuperarSenha(String(new FormData(f).get("email")).trim()); toast("Se o e-mail tiver conta, o link chega em instantes."); location.hash = "#/entrar"; }) } };
 }
 export function novaSenha() {
-  return { semBarra: true, html: `<header class="topo"><h1>Nova senha</h1></header>
+  return { semBarra: true, html: `<header class="topo"><a class="ibtn liso" href="${api.eu() ? "#/ajustes" : "#/boas-vindas"}" data-voltar aria-label="Voltar">${icon("back")}</a><h1>${api.eu() ? "Trocar senha" : "Nova senha"}</h1></header>
     <form class="auth" data-a="novaSenha" novalidate><label class="campo"><span>Senha nova</span><input class="entrada" name="senha" type="password" minlength="6" required autocomplete="new-password"></label>
     <p class="erro" role="alert"></p><button class="btn bloco" type="submit">Salvar senha</button></form>`,
-    acoes: { novaSenha: (f) => enviar(f, async () => { const s = String(new FormData(f).get("senha")); if (s.length < 6) throw new Error("A senha precisa ter pelo menos 6 caracteres."); await api.trocarSenha(s); toast("Senha alterada"); location.hash = "#/inicio"; }) } };
+    acoes: { novaSenha: (f) => enviar(f, async () => { const s = String(new FormData(f).get("senha")); if (s.length < 6) throw new Error("A senha precisa ter pelo menos 6 caracteres."); await api.trocarSenha(s); toast("Senha alterada"); voltar("#/ajustes"); }) } };
 }
-export async function sair() { await api.sair(); aoSair(); location.hash = "#/boas-vindas"; }
+export async function sair() { await api.sair(); aoSair(); trocar("#/boas-vindas"); }
