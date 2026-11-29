@@ -18,6 +18,15 @@ Este é o **app de verdade** (fase 3). O protótipo visual continua em https://b
 - Tema **claro / escuro / sistema**, barra *Início · Grupos · + · Mensagens · Perfil*
 - Funciona como **app no celular** (PWA: "Adicionar à tela inicial")
 
+### Novo na versão 0.3: Lampejos, câmera, voltar e telas compactas
+- **Lampejos**: vídeos curtos (até 60 s) em tela cheia, um por vez — arraste para cima/baixo, tocam sozinhos (toque para pausar, botão de som no topo). Na direita: **curtir, comentar, enviar e salvar** com os números; embaixo: autor, **Seguir**, legenda e visualizações. Abas *Para você · Seguindo*. Entrada pelo ícone ▶ no topo do Início (a barra de 5 itens continua igual) e pelo **+ → Lampejo**.
+- **Câmera** (inspirada no Instagram): fechar, **flash** (quando o celular deixa), **virar câmera**, **duração 15/30/60 s**, **velocidade 0,5x/1x/2x**, **temporizador 3/10 s**, **efeitos** (Natural, Vívido, P&B, Sépia, Frio, Quente, Noite), **adicionar áudio do celular** (toca e entra no vídeo), microfone liga/desliga, **escolher da galeria** e o disparo grande com anel de progresso. Modo **LAMPEJO** ou **CLARÃO**. Depois: revisar, legenda e publicar.
+- Para caber no plano grátis (1 GB de arquivos): o vídeo é gravado em **até 720p, ~1,5 Mbps, no máximo 60 s** (~11 MB por minuto). Vídeo da galeria maior que isso é refeito no próprio celular antes de subir.
+- **Voltar de verdade**: cada tela vira uma entrada no histórico. O gesto/botão voltar do Android volta para a tela anterior (conversa → Mensagens, Trocar senha → Ajustes…) e só sai do app no Início. No APK isso usa o plugin `@capacitor/app`. Toda tela que não é da barra tem a **seta ← no topo à esquerda**.
+- **Telas mais compactas**: topo fino (logo menor, sem o slogan no Início), Clarões menores, posts de ponta a ponta, avatar 38–40 px, texto 14,5 px, barra de baixo com 56 px e + menor, botões e linhas de Ajustes mais baixos, perfil no estilo Instagram.
+
+**Atenção:** esta versão tem a migração `20261129000004_lampejos.sql`. Rode de novo o **`supabase/setup-completo.sql`** no SQL Editor (pode rodar quantas vezes quiser; não apaga nada).
+
 ### Novo na etapa de segurança + Clarões
 - **Clarões**: foto, vídeo ou áudio que fica **24 horas** no topo do Início de quem te segue e some sozinho. Tela cheia com barrinhas de tempo, toque para avançar/voltar, anel azul (novo) ou cinza (já visto) e **lista de quem viu** para o dono.
 - **Denunciar** post, comentário, mensagem, perfil ou Clarão, com 7 motivos e detalhes (a pessoa não sabe quem denunciou).
@@ -27,14 +36,17 @@ Este é o **app de verdade** (fase 3). O protótipo visual continua em https://b
 - **Admin de grupo**: editar nome/descrição/capa/aberto-fechado, **adicionar** pessoas pela busca, **tornar admin / tirar admin**, **remover** membros (o dono não pode ser removido) e **apagar posts e comentários** do grupo.
 - Ajustes → **Bloqueados e silenciados** para desfazer.
 
-**Ficou para depois:** Encontros, notificações push, chamadas de áudio e vídeo, "online agora", posts salvos, várias fotos por post, recurso contra suspensão e configurações avançadas.
+**Ficou para depois:** Encontros, notificações push, chamadas de áudio e vídeo, "online agora", tela de posts salvos, várias fotos por post, recurso contra suspensão e configurações avançadas.
 
 ### Como colocar alguém na moderação
-No Supabase, abra **SQL Editor** e rode (trocando o @usuário):
+No Supabase, abra **SQL Editor** e rode (trocando o e-mail da conta):
 
 ```sql
-update public.perfis set moderador = true where usuario = 'seu_usuario';
+update public.perfis set moderador = true
+where id = (select id from auth.users where email = 'email.da.pessoa@exemplo.com');
 ```
+
+Ou pelo @usuário (sempre minúsculo, pode ter ponto e _): `update public.perfis set moderador = true where usuario = 'seu.usuario';`
 
 Para tirar: o mesmo comando com `false`. (No modo demonstração, a primeira conta criada no aparelho já é da moderação.)
 
@@ -85,13 +97,15 @@ Depois disso, cada mudança enviada para a `main` publica sozinha.
 npm install
 cp .env.example .env     # cole a URL e a chave; sem .env roda em modo demonstração
 npm run dev              # abre em http://localhost:5173
-npm run build            # gera a pasta dist/ para publicar
+npm run build            # gera a pasta dist/ para publicar (usa .env.production = Supabase de verdade)
+npm run build:demo       # gera dist-demo/ em modo demonstração (sem servidor), para testar
 ```
 
 ## Testes
 
-- `npm run teste:rls` — cria um banco Postgres local, aplica as migrações e roda as migrações duas vezes + o `setup-completo.sql` por cima (para provar que dá para repetir) e confere 92 regras de segurança (RLS), incluindo bloqueio, silenciar, denúncias, moderação, admin de grupo e Clarões.
-- `npm run teste:app -- http://localhost:4173/` — abre o Chrome como celular (390×844, toque) e testa o fluxo completo com duas pessoas: cadastro, posts de foto/vídeo/áudio, perfil, grupo, seguir, curtir, comentar, mensagens com foto e áudio, notificações, temas, Clarões (publicar, ver, visualizações), denúncias, moderação, silenciar, bloquear/desbloquear e admin de grupo.
+- `npm run teste:rls` — cria um banco Postgres local, aplica as migrações e roda as migrações duas vezes + o `setup-completo.sql` por cima (para provar que dá para repetir) e confere 114 regras de segurança (RLS), incluindo bloqueio, silenciar, denúncias, moderação, admin de grupo, Clarões e Lampejos.
+- `npm run build:demo && npm run preview:demo`, depois `npm run teste:app -- http://localhost:4173/` — abre o Chrome como celular (390×844, toque) e testa o fluxo completo com duas pessoas: cadastro, posts de foto/vídeo/áudio, perfil, grupo, seguir, curtir, comentar, mensagens com foto e áudio, notificações, temas, Clarões (publicar, ver, visualizações), **voltar** (seta e gesto, link direto), **Lampejos e câmera** (gravar, efeito, galeria, publicar, curtir, salvar, visualização), denúncias, moderação, silenciar, bloquear/desbloquear e admin de grupo.
+- **Nunca** rode o `teste:app` contra o build de produção: ele cria contas e posts. O teste agora se recusa a rodar se o app apontar para um `*.supabase.co`.
 - `npm run teste:e2e` — sobe um "Supabase de mentira" local (login + PostgREST + arquivos) para testar o app no modo real sem conta. Gere o app com `VITE_SUPABASE_URL=http://127.0.0.1:54321` e a chave que ele mostra.
 
 ## App Android (APK)

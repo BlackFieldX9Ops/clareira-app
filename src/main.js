@@ -10,7 +10,9 @@ import * as grupos from "./telas/grupos.js";
 import * as mensagens from "./telas/mensagens.js";
 import * as extras from "./telas/extras.js";
 import * as seguranca from "./telas/seguranca.js";
+import { App } from "@capacitor/app";
 import * as claroes from "./telas/claroes.js";
+import * as lampejos from "./telas/lampejos.js";
 
 // ---------- tema: segue o sistema; Ajustes pode fixar ----------
 export function aplicarTema() {
@@ -22,6 +24,27 @@ export function aplicarTema() {
 aplicarTema();
 matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change", aplicarTema);
 
+// ---------- histórico: cada tela é uma entrada; "voltar" volta para a tela anterior e só sai do app no Início ----------
+let posI = 0; // posição desta entrada no histórico do app (0 = primeira)
+const RAIZES = new Set(["#/inicio", "#/boas-vindas"]);
+export const ehRaiz = () => RAIZES.has((location.hash || "#/inicio").split("?")[0]);
+// tela "mãe" de cada rota, para quando não há tela anterior (ex.: abriu o app direto num link)
+export function telaMae(hash = location.hash) {
+  const [c] = hash.replace(/^#\/?/, "").split("?"); const s = c.split("/");
+  const mapa = { chat: "#/mensagens", "nova-conversa": "#/mensagens", ajustes: "#/perfil", "nova-senha": "#/ajustes", bloqueados: "#/ajustes", moderacao: "#/ajustes",
+    "editar-perfil": "#/perfil", "criar-grupo": "#/grupos", entrar: "#/boas-vindas", cadastrar: "#/boas-vindas", recuperar: "#/entrar", gravar: "#/lampejos", "lampejo-novo": "#/gravar" };
+  if (s[0] === "grupo") return s.length > 2 ? `#/grupo/${s[1]}` : "#/grupos";
+  if (s[0] === "perfil" && s.length > 2) return `#/perfil/${s[1]}`;
+  if (s[0] === "nova-senha" && !logado) return "#/boas-vindas";
+  return mapa[s[0]] || (logado ? "#/inicio" : "#/boas-vindas");
+}
+// troca a tela atual sem criar entrada nova (substitui location.replace)
+export function trocar(hash) { history.replaceState({ i: posI }, "", hash); render(); }
+export function voltar(destino) {
+  if (posI > 0) history.back();
+  else trocar(destino || telaMae());
+}
+
 // ---------- rotas ----------
 const ROTAS = [
   ["boas-vindas", conta.boasVindas, { publica: true }], ["entrar", conta.entrar, { publica: true }], ["cadastrar", conta.cadastrar, { publica: true }],
@@ -32,6 +55,7 @@ const ROTAS = [
   ["grupos", grupos.telaGrupos], ["criar-grupo", grupos.telaCriarGrupo], ["grupo/:id", grupos.telaGrupo], ["grupo/:id/membros", grupos.telaMembros], ["grupo/:id/editar", grupos.telaEditarGrupo],
   ["mensagens", mensagens.telaMensagens], ["nova-conversa", mensagens.telaNovaConversa], ["chat/:id", mensagens.telaChat],
   ["denunciar/:tipo/:id", seguranca.telaDenunciar], ["bloqueados", seguranca.telaBloqueados], ["moderacao", seguranca.telaModeracao], ["clarao/:autor", claroes.telaClarao],
+  ["lampejos", lampejos.telaLampejos], ["gravar", lampejos.telaGravar], ["lampejo-novo", lampejos.telaLampejoNovo],
 ];
 function achar(hash) {
   const [cam, qs] = hash.replace(/^#\/?/, "").split("?"); const segs = cam.split("/").filter(Boolean);
@@ -51,17 +75,17 @@ export async function render() {
   if (limparTela) { try { limparTela(); } catch { /* nada */ } limparTela = null; }
   fecharFolha();
   const m = achar(location.hash || "#/inicio");
-  if (!m) { location.replace(logado ? "#/inicio" : "#/boas-vindas"); return; }
-  if (!m.opt.publica && !logado) { location.replace("#/boas-vindas"); return; }
-  if (m.opt.publica && logado && !location.hash.startsWith("#/nova-senha")) { location.replace("#/inicio"); return; }
+  if (!m) { trocar(logado ? "#/inicio" : "#/boas-vindas"); return; }
+  if (!m.opt.publica && !logado) { trocar("#/boas-vindas"); return; }
+  if (m.opt.publica && logado && !location.hash.startsWith("#/nova-senha")) { trocar("#/inicio"); return; }
   const tela = $("#tela"); const t = setTimeout(() => { if (v === versao) tela.innerHTML = carregando(); }, 180);
   let res;
   try { res = await m.fn(m.params, m.q); } catch (e) {
-    if (!m.opt.publica && !(await api.sessao().catch(() => null))) { clearTimeout(t); aoSair(); location.replace("#/boas-vindas"); return; } // sessão expirou
+    if (!m.opt.publica && !(await api.sessao().catch(() => null))) { clearTimeout(t); aoSair(); trocar("#/boas-vindas"); return; } // sessão expirou
     console.error(e); res = { html: `<div class="vazio">${icon("shield")}<b>Não deu para abrir esta tela</b><p>${esc(e.message)}</p><a class="btn sm" href="#/inicio">Voltar ao início</a></div>` }; }
   clearTimeout(t);
   if (v !== versao) return;            // outra navegação começou
-  if (res.redirecionar) { location.replace(res.redirecionar); return; }
+  if (res.redirecionar) { trocar(res.redirecionar); return; }
   acoesTela = res.acoes || {};
   const semBarra = !!res.semBarra || !logado;
   tela.className = semBarra ? "sem-barra" : "";
@@ -90,6 +114,7 @@ export function atualizarBadges() {
 const A = {
   criar: () => folhaOpcoes("Criar", [
     { ic: "star", t: "Clarão · 24 h", d: "Foto, vídeo ou áudio que some em um dia", f: () => (location.hash = "#/postar?destino=clarao&tipo=foto") },
+    { ic: "lampejo", t: "Lampejo · vídeo curto", d: "Grave com a câmera, até 60 segundos", f: () => (location.hash = "#/gravar") },
     { ic: "image", t: "Foto", d: "Da galeria ou da câmera", f: () => (location.hash = "#/postar?tipo=foto") },
     { ic: "video", t: "Vídeo", d: "Até 50 MB", f: () => (location.hash = "#/postar?tipo=video") },
     { ic: "mic", t: "Áudio", d: "Grave agora ou envie um arquivo", f: () => (location.hash = "#/postar?tipo=audio") },
@@ -99,8 +124,8 @@ const A = {
   ...inicio.acoes,
 };
 document.addEventListener("click", (e) => {
-  const voltar = e.target.closest("[data-voltar]");
-  if (voltar) { e.preventDefault(); if (history.length > 1 && navegou) history.back(); else location.hash = voltar.getAttribute("href"); return; }
+  const bv = e.target.closest("[data-voltar]");
+  if (bv) { e.preventDefault(); voltar(bv.getAttribute("href")); return; }
   const el = e.target.closest("[data-a]"); if (!el || el.tagName === "FORM") return;
   const dentro = e.target.closest("a[href], video"); if (dentro && dentro !== el && el.contains(dentro)) return; // link ou vídeo dentro de algo tocável
   const fn = acoesTela[el.dataset.a] || A[el.dataset.a]; if (!fn) return;
@@ -110,8 +135,10 @@ document.addEventListener("submit", (e) => {
   const f = e.target.closest("form[data-a]"); if (!f) return; e.preventDefault();
   const fn = acoesTela[f.dataset.a] || A[f.dataset.a]; if (fn) Promise.resolve(fn(f, e)).catch((err) => { console.error(err); toast(err.message || "Algo deu errado"); });
 });
-let navegou = false;
-addEventListener("hashchange", () => { navegou = true; render(); });
+addEventListener("hashchange", () => {
+  if (history.state?.i == null) { posI += 1; history.replaceState({ i: posI }, ""); } else posI = history.state.i; // entrada nova ou volta/avança
+  render();
+});
 
 // ---------- início ----------
 let pararGeral = null;
@@ -135,11 +162,30 @@ async function iniciar() {
     if (ev === "SIGNED_OUT" && logado) { aoSair(); location.hash = "#/boas-vindas"; }
     if (ev === "PASSWORD_RECOVERY") location.hash = "#/nova-senha";
   });
-  if (recuperando && logado) location.replace("#/nova-senha");
-  else if (!location.hash || /access_token|error_description/.test(location.hash)) location.replace(logado ? "#/inicio" : "#/boas-vindas");
+  if (history.state?.i == null) history.replaceState({ i: 0 }, ""); posI = history.state.i;
+  if (recuperando && logado) history.replaceState({ i: posI }, "", "#/nova-senha");
+  else if (!location.hash || /access_token|error_description/.test(location.hash)) history.replaceState({ i: posI }, "", logado ? "#/inicio" : "#/boas-vindas");
+  else if (posI === 0 && logado && !ehRaiz() && achar(location.hash) && !achar(location.hash).opt.publica) {
+    // abriu direto numa tela interna: coloca o Início "embaixo" para o voltar não fechar o app
+    // (e a tela "mãe" no meio: conversa → Mensagens → Início)
+    const alvo = location.hash, mae = telaMae(alvo); history.replaceState({ i: 0 }, "", "#/inicio"); posI = 0;
+    if (!RAIZES.has(mae) && mae !== alvo.split("?")[0]) history.pushState({ i: ++posI }, "", mae);
+    history.pushState({ i: ++posI }, "", alvo);
+  }
+  ligarVoltarAndroid();
   render();
 }
 iniciar();
+
+// botão/gesto "voltar" do Android no app instalado (Capacitor): volta uma tela; só sai do app no Início
+function ligarVoltarAndroid() {
+  if (!globalThis.Capacitor?.isNativePlatform?.()) return;
+  App.addListener("backButton", () => {
+    if (document.querySelector("#veu")) { fecharFolha(); return; }
+    if (ehRaiz()) { App.exitApp(); return; }
+    voltar();
+  });
+}
 
 // PWA: instala o service worker (funciona offline para abrir o app e guarda a casca)
 if ("serviceWorker" in navigator && import.meta.env.PROD && !globalThis.Capacitor?.isNativePlatform?.()) addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
