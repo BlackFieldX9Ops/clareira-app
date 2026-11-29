@@ -1,6 +1,7 @@
 // Mensagens: lista de conversas, nova conversa e chat em tempo real (texto, foto, vídeo e áudio).
 import { api } from "../api/index.js";
-import { $, $$, icon, av, esc, tempo, hora, diaRotulo, linkify, midiaHTML, toast, topo, vazio, fmtDur } from "../ui.js";
+import { $, $$, icon, av, esc, tempo, hora, diaRotulo, linkify, midiaHTML, toast, topo, vazio, fmtDur, folhaOpcoes } from "../ui.js";
+import { denunciar, menuPerfil } from "./seguranca.js";
 import { render, atualizarBadges } from "../main.js";
 import { prepararArquivo, criarGravador } from "../midia.js";
 
@@ -40,7 +41,7 @@ export async function telaNovaConversa(_, q) {
 function bolha(m, eu, grupo) {
   const minha = m.autor.id === eu.id;
   return `<div class="bol ${minha ? "eu" : ""}" data-msg="${m.id}">${!minha && grupo ? `<a href="#/perfil/${esc(m.autor.usuario || m.autor.id)}">${av(m.autor, 28)}</a>` : ""}
-    <div class="b">${!minha && grupo ? `<span class="nm">${esc(m.autor.nome.split(" ")[0])}</span>` : ""}${m.midia_url ? midiaHTML(m.midia_tipo, m.midia_url) : m.midia_tipo ? `<span class="dica">${m.midia_tipo === "audio" ? "🎤 Áudio" : "📎 Arquivo"}</span>` : ""}${m.texto ? `<div>${linkify(m.texto)}</div>` : ""}<span class="h">${hora(m.criado_em)}</span></div></div>`;
+    <div class="b"${minha ? "" : ` data-a="menuMsg" data-id="${m.id}"`}>${m.oculto ? `<span class="dica">Ocultada pela moderação</span>` : ""}${!minha && grupo ? `<span class="nm">${esc(m.autor.nome.split(" ")[0])}</span>` : ""}${m.midia_url ? midiaHTML(m.midia_tipo, m.midia_url) : m.midia_tipo ? `<span class="dica">${m.midia_tipo === "audio" ? "🎤 Áudio" : "📎 Arquivo"}</span>` : ""}${m.texto ? `<div>${linkify(m.texto)}</div>` : ""}<span class="h">${hora(m.criado_em)}</span></div></div>`;
 }
 function listaHTML(ms, eu, grupo) {
   let dia = ""; return ms.map((m) => { const d = diaRotulo(m.criado_em); const sep = d !== dia ? `<div class="dia">${d}</div>` : ""; dia = d; return sep + bolha(m, eu, grupo); }).join("");
@@ -75,7 +76,7 @@ export async function telaChat({ id }) {
       try { const { tipo, blob } = await prepararArquivo(f); if (tipo === "audio") return enviar({ blob, tipo }, "🎤 Áudio"); enviar({ blob, tipo }, tipo === "video" ? "🎬 Vídeo" : "📷 Foto"); } catch (er) { toast(er.message); } });
   };
   return { nav: "mensagens", semBarra: true, html: `<header class="topo"><a class="ibtn liso" href="#/mensagens" data-voltar aria-label="Voltar">${icon("back")}</a>
-      <a href="${linkTopo}" style="display:flex;align-items:center;gap:10px;flex:1;min-width:0">${av(c.foto, 40, grupo ? "quad" : "")}<span style="min-width:0;line-height:1.2"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.titulo)}</b><small class="dica">${grupo ? `${c.membros.length} membros` : "@" + esc(c.outro?.usuario || "")}</small></span></a></header>
+      <a href="${linkTopo}" style="display:flex;align-items:center;gap:10px;flex:1;min-width:0">${av(c.foto, 40, grupo ? "quad" : "")}<span style="min-width:0;line-height:1.2"><b style="display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(c.titulo)}</b><small class="dica">${grupo ? `${c.membros.length} membros` : "@" + esc(c.outro?.usuario || "")}</small></span></a>${grupo ? "" : `<button class="ibtn liso" data-a="menuConv" aria-label="Mais opções">${icon("more")}</button>`}</header>
     <div class="chat" id="chat">${ms.length ? listaHTML(ms, eu, grupo) : `<p class="dica" style="text-align:center;margin:30px 0" id="semMsg">Diga oi! 👋</p>`}</div>
     <form class="compor" id="compor" data-a="enviarTexto">${compor(false)}</form>`,
     depois: () => {
@@ -84,6 +85,11 @@ export async function telaChat({ id }) {
       return () => { parar(); grav?.cancelar(); clearInterval(timer); };
     },
     acoes: {
+      menuMsg: (el, e) => {
+        if (e?.target?.closest("video, a, .audio")) return;
+        folhaOpcoes("Mensagem", [{ ic: "flag", t: "Denunciar mensagem", d: "A moderação vê só esta mensagem", f: () => denunciar("mensagem", el.dataset.id) }]);
+      },
+      menuConv: async () => { const p = await api.perfil(c.outro?.id); if (!p) return toast("Perfil indisponível"); menuPerfil(p); },
       enviarTexto: () => { const ta = $("#msg"), t = ta.value.trim(); if (!t) return; ta.value = ""; ta.dispatchEvent(new Event("input")); $("#semMsg")?.remove(); enviar({ texto: t }, t); ta.focus(); },
       audio: async () => {
         if (!grav) {

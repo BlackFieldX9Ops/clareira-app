@@ -5,7 +5,7 @@ import { prepararArquivo, criarGravador } from "../midia.js";
 
 export async function telaPostar(_, q) {
   const meus = await api.meusGrupos();
-  const st = { tipo: q.tipo || "foto", blob: null, url: null, destino: q.grupo || "", grav: null, timer: null };
+  const st = { tipo: q.tipo || "foto", blob: null, url: null, destino: q.destino === "clarao" ? "clarao" : q.grupo || "", grav: null, timer: null };
   const accept = { foto: "image/*", video: "video/*", audio: "audio/*" };
   const desenharPrevia = () => {
     const el = $("#previa"); if (!el) return;
@@ -29,8 +29,9 @@ export async function telaPostar(_, q) {
       <label class="campo"><span>Legenda</span><textarea class="entrada" name="legenda" maxlength="2200" placeholder="Conte o que está acontecendo…"></textarea></label>
       <div class="campo"><span>Onde publicar</span><div class="chips" style="padding:0;flex-wrap:wrap" id="dest">
         <button type="button" class="chip ${!st.destino ? "on" : ""}" data-a="destino" data-g="">${icon("user")}Meu perfil</button>
+        <button type="button" class="chip ${st.destino === "clarao" ? "on" : ""}" data-a="destino" data-g="clarao">${icon("star")}Clarão · 24 h</button>
         ${meus.map((g) => `<button type="button" class="chip ${st.destino === g.id ? "on" : ""}" data-a="destino" data-g="${g.id}">${icon("users")}${esc(g.nome)}</button>`).join("")}</div>
-        <span class="dica">${meus.length ? "No perfil, quem te segue vê. No grupo, os membros veem." : "Quem te segue vê no Início. Entre em grupos para postar neles também."}</span></div>
+        <span class="dica">${meus.length ? "No perfil, quem te segue vê. No grupo, os membros veem." : "Quem te segue vê no Início. Entre em grupos para postar neles também."} O Clarão aparece no topo do Início de quem te segue e some em 24 horas.</span></div>
       <p class="erro" role="alert"></p>
     </form>
     <div class="progresso oculto" id="prog"><i></i></div>
@@ -64,6 +65,13 @@ export async function telaPostar(_, q) {
         const legenda = f.legenda.value.trim(), err = f.querySelector(".erro"), btn = $("#btnPub"); err.textContent = "";
         if (st.tipo !== "texto" && !st.blob) { err.textContent = st.tipo === "audio" ? "Grave ou escolha um áudio." : `Escolha ${st.tipo === "video" ? "um vídeo" : "uma foto"}.`; return; }
         if (st.tipo === "texto" && !legenda) { err.textContent = "Escreva algo para publicar."; return; }
+        if (st.destino === "clarao") {
+          if (st.tipo === "texto") { err.textContent = "O Clarão precisa de uma foto, vídeo ou áudio."; return; }
+          btn.classList.add("carregando"); btn.textContent = "Enviando…";
+          try { await api.criarClarao({ blob: st.blob, tipo: st.tipo, legenda: legenda.slice(0, 200) }); toast("Clarão publicado! Some em 24 horas."); location.replace("#/inicio"); }
+          catch (e) { err.textContent = e.message; btn.classList.remove("carregando"); btn.textContent = "Publicar"; }
+          return;
+        }
         btn.classList.add("carregando"); btn.textContent = st.blob ? "Enviando…" : "Publicando…"; $("#prog").classList.remove("oculto"); $("#prog i").style.width = "60%";
         try {
           const id = await api.criarPost({ legenda, blob: st.tipo === "texto" ? null : st.blob, tipo: st.tipo, grupoId: st.destino || null });

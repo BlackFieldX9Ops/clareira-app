@@ -3,6 +3,7 @@ import { api } from "../api/index.js";
 import { $, icon, av, esc, toast, topo, vazio, linkify } from "../ui.js";
 import { render } from "../main.js";
 import { prepararFoto } from "../midia.js";
+import { menuPerfil } from "./seguranca.js";
 
 const celula = (p) => `<a href="#/post/${p.id}" aria-label="Abrir post">${p.midia_tipo === "foto" ? `<img src="${esc(p.midia_url)}" alt="" loading="lazy">`
   : p.midia_tipo === "video" ? `<video src="${esc(p.midia_url)}#t=0.5" muted playsinline preload="metadata"></video><span class="tipo">${icon("play")}</span>`
@@ -12,23 +13,27 @@ const celula = (p) => `<a href="#/post/${p.id}" aria-label="Abrir post">${p.midi
 export async function telaPerfil({ u } = {}) {
   const eu = api.eu(); const chave = u || eu.id;
   const p = await api.perfil(chave);
-  if (!p) return { html: `${topo("Perfil", { voltar: "#/inicio" })}${vazio("user", "Perfil não encontrado", "Confira o nome de usuário.")}` };
-  const meu = p.id === eu.id; const posts = await api.feed({ autor: p.id });
+  if (!p) return { html: `${topo("Perfil", { voltar: "#/inicio" })}${vazio("user", "Perfil indisponível", "Ele não existe, foi suspenso ou não está disponível para você.")}` };
+  const meu = p.id === eu.id; const posts = p.bloqueei ? [] : await api.feed({ autor: p.id });
   const un = esc(p.usuario || p.id);
   return { nav: meu ? "perfil" : "", html: `<header class="topo">${meu ? "" : `<a class="ibtn liso" href="#/inicio" data-voltar aria-label="Voltar">${icon("back")}</a>`}<h1>@${esc(p.usuario)}</h1>
-      ${meu ? `<a class="ibtn" href="#/notificacoes" aria-label="Notificações">${icon("bell")}<span class="badge" data-badge-notif hidden></span></a><a class="ibtn" href="#/ajustes" aria-label="Ajustes">${icon("settings")}</a>` : ""}</header>
+      ${meu ? `<a class="ibtn" href="#/notificacoes" aria-label="Notificações">${icon("bell")}<span class="badge" data-badge-notif hidden></span></a><a class="ibtn" href="#/ajustes" aria-label="Ajustes">${icon("settings")}</a>` : `<button class="ibtn" data-a="menuPerfil" aria-label="Mais opções do perfil">${icon("more")}</button>`}</header>
     <section class="perfil-topo">
       <div class="lin">${av(p, 86)}<div class="nums"><div><b>${p.posts}</b><small>posts</small></div><a href="#/perfil/${un}/seguidores"><b>${p.seguidores}</b><small>seguidores</small></a><a href="#/perfil/${un}/seguindo"><b>${p.seguindo}</b><small>seguindo</small></a></div></div>
       <div><h2>${esc(p.nome)}</h2>${p.meSegue && !meu ? `<span class="tag">Segue você</span>` : ""}</div>
       ${p.bio ? `<p class="bio">${linkify(p.bio)}</p>` : meu ? `<p class="dica">Conte um pouco sobre você em Editar perfil.</p>` : ""}
+      ${p.silenciei ? `<span class="tag">${icon("mute")}Silenciado: não aparece no seu Início</span>` : ""}
       <div class="acoes">${meu ? `<a class="btn suave" href="#/editar-perfil">${icon("edit")}Editar perfil</a>`
+        : p.bloqueei ? `<button class="btn suave" data-a="desbloquear">${icon("ban")}Desbloquear</button>`
         : `<button class="btn ${p.sigo ? "suave" : ""}" data-a="seguir" data-id="${p.id}" data-on="${p.sigo ? 1 : ""}">${p.sigo ? `${icon("check")}Seguindo` : `${icon("userplus")}${p.meSegue ? "Seguir de volta" : "Seguir"}`}</button>
            <button class="btn suave" data-a="mensagem" data-id="${p.id}">${icon("chat")}Mensagem</button>`}</div>
     </section>
     <div class="abas-perfil"><button class="on">Posts</button></div>
-    ${posts.length ? `<div class="grade">${posts.map(celula).join("")}</div>` : vazio("image", meu ? "Seu primeiro post" : "Nenhum post ainda", meu ? "Toque no + para postar uma foto, vídeo ou áudio." : "Quando postar, aparece aqui.")}`,
+    ${p.bloqueei ? vazio("ban", "Você bloqueou esta pessoa", "Ela não vê seu perfil nem seus posts e não consegue te mandar mensagem. Ela não é avisada.") : posts.length ? `<div class="grade">${posts.map(celula).join("")}</div>` : vazio("image", meu ? "Seu primeiro post" : "Nenhum post ainda", meu ? "Toque no + para postar uma foto, vídeo ou áudio." : "Quando postar, aparece aqui.")}`,
     acoes: {
       seguir: async (el) => { el.classList.add("carregando"); if (el.dataset.on) await api.deixarDeSeguir(el.dataset.id); else await api.seguir(el.dataset.id); render(); },
+      menuPerfil: () => menuPerfil(p),
+      desbloquear: async (el) => { el.classList.add("carregando"); await api.desbloquear(p.id); toast("Desbloqueado(a)"); render(); },
       mensagem: async (el) => { el.classList.add("carregando"); const c = await api.abrirDireta(el.dataset.id); location.hash = `#/chat/${c}`; },
     } };
 }
