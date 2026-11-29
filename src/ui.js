@@ -57,6 +57,20 @@ const IC = {
   mute: '<path d="M4 9h4l5-4v14l-5-4H4zM17 9l4 6M21 9l-4 6"/>',
   eye: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
   crown: '<path d="M4 18h16l1-11-5 4-4-6-4 6-5-4z"/>',
+  menu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
+  chevdown: '<path d="m6 9 6 6 6-6"/>',
+  chevright: '<path d="m9 6 6 6-6 6"/>',
+  grade: '<rect x="4" y="4" width="16" height="16" rx="2"/><path d="M4 9.5h16M4 14.5h16M9.5 4v16M14.5 4v16"/>',
+  repost: '<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>',
+  marcado: '<rect x="3.5" y="3.5" width="17" height="17" rx="3"/><circle cx="12" cy="10" r="3"/><path d="M6.5 20a6 6 0 0 1 11 0"/>',
+  whats: '<path d="M4 20l1.3-4A8 8 0 1 1 8 18.7z"/><path d="M9 9.5c0 3 2.5 5.5 5.5 5.5l1-1.5-2-1-1 .8a3.5 3.5 0 0 1-1.8-1.8l.8-1-1-2z"/>',
+  grafico: '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  calendario: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  pin: '<path d="M12 21s-6.5-6-6.5-11A6.5 6.5 0 0 1 18.5 10C18.5 15 12 21 12 21z"/><circle cx="12" cy="10" r="2.4"/>',
+  info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>',
+  doc: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
+  google: '<path d="M21 12.2c0-.7-.1-1.3-.2-1.9H12v3.6h5a4.3 4.3 0 0 1-1.9 2.8v2.3h3A9 9 0 0 0 21 12.2z" fill="#4285F4" stroke="none"/><path d="M12 21c2.5 0 4.6-.8 6.1-2.2l-3-2.3c-.8.6-1.9.9-3.1.9a5.4 5.4 0 0 1-5-3.7H3.9v2.4A9 9 0 0 0 12 21z" fill="#34A853" stroke="none"/><path d="M7 13.7a5.4 5.4 0 0 1 0-3.4V7.9H3.9a9 9 0 0 0 0 8.2z" fill="#FBBC05" stroke="none"/><path d="M12 6.6c1.4 0 2.6.5 3.5 1.4l2.7-2.7A9 9 0 0 0 3.9 7.9L7 10.3a5.4 5.4 0 0 1 5-3.7z" fill="#EA4335" stroke="none"/>',
+  bubble: '<path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-7l-4 3v-3H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z"/>',
 };
 export const icon = (n, cls = "") => `<svg class="${cls}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${IC[n] || ""}</svg>`;
 
@@ -87,10 +101,10 @@ export function diaRotulo(iso) {
 export const linkify = (t) => esc(t).replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" target="_blank" rel="noopener noreferrer" style="color:inherit;text-decoration:underline">$1</a>');
 
 // player de áudio próprio (bonito nos dois temas)
-export const audioHTML = (url, dur) => {
-  const barras = Array.from({ length: 28 }, (_, i) => 30 + Math.round(60 * Math.abs(Math.sin(i * 1.7 + (url?.length || 3)))));
-  return `<div class="audio" data-audio="${esc(url)}"><button class="tocar" data-a="tocarAudio" aria-label="Tocar áudio">${icon("play")}</button>
-    <div class="onda" data-a="pularAudio">${barras.map((h) => `<i style="height:${h}%"></i>`).join("")}</div><span class="t">${dur ? fmtDur(dur) : "0:00"}</span></div>`;
+export const audioHTML = (url, dur, { vel = false, picos = null } = {}) => {
+  const barras = picos ? picos.map((v) => Math.round(v * 100)) : Array.from({ length: 28 }, (_, i) => 30 + Math.round(60 * Math.abs(Math.sin(i * 1.7 + (url?.length || 3)))));
+  return `<div class="audio ${vel ? "com-vel" : ""}" data-audio="${esc(url)}" ${picos ? "" : 'data-onda="1"'}><button class="tocar" data-a="tocarAudio" aria-label="Tocar áudio">${icon("play")}</button>
+    <div class="onda" data-a="pularAudio">${barras.map((h) => `<i style="height:${h}%"></i>`).join("")}</div><span class="t">${dur ? fmtDur(dur) : "0:00"}</span>${vel ? `<button class="vel" data-a="velAudio" aria-label="Velocidade">1×</button>` : ""}</div>`;
 };
 export const fmtDur = (s) => { s = Math.max(0, Math.round(s || 0)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
 export const midiaHTML = (tipo, url, alt = "") => {
