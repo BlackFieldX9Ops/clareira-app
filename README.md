@@ -94,6 +94,20 @@ npm run build            # gera a pasta dist/ para publicar
 - `npm run teste:app -- http://localhost:4173/` — abre o Chrome como celular (390×844, toque) e testa o fluxo completo com duas pessoas: cadastro, posts de foto/vídeo/áudio, perfil, grupo, seguir, curtir, comentar, mensagens com foto e áudio, notificações, temas, Clarões (publicar, ver, visualizações), denúncias, moderação, silenciar, bloquear/desbloquear e admin de grupo.
 - `npm run teste:e2e` — sobe um "Supabase de mentira" local (login + PostgREST + arquivos) para testar o app no modo real sem conta. Gere o app com `VITE_SUPABASE_URL=http://127.0.0.1:54321` e a chave que ele mostra.
 
+## App Android (APK)
+
+O app instalável é o mesmo app do site, empacotado com [Capacitor](https://capacitorjs.com). Ele usa o Supabase de produção (`.env.production`).
+
+```bash
+npm install
+sh ferramentas/gerar-apk.sh     # precisa de JDK 21 e Android SDK (platforms;android-36, build-tools;36.0.0) em ANDROID_HOME
+# APK: android/app/build/outputs/apk/debug/app-debug.apk
+```
+
+O APK gerado assim é de **teste (debug)**: instala por arquivo no celular (permitir "instalar apps desconhecidos"). Para a **Play Store** é preciso um APK/AAB assinado com uma chave sua (keystore) e uma conta de desenvolvedor Google Play.
+
+No celular também dá para instalar direto pelo site: abra https://blackfieldx9ops.github.io/clareira-app/ no Chrome → menu ⋮ → **Instalar app** (ou "Adicionar à tela inicial").
+
 ## Pastas
 
 - `src/` — telas (`telas/`), visual (`estilo.css`), mídia (`midia.js`) e conexão com o servidor (`api/supabase.js` e `api/demo.js`)

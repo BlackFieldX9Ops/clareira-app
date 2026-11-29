@@ -7,6 +7,8 @@ const traduzErro = (e) => {
   const m = String(e?.message || e || "");
   if (/Invalid login credentials/i.test(m)) return "E-mail ou senha incorretos.";
   if (/already registered|already been registered/i.test(m)) return "Esse e-mail já tem conta. Tente entrar.";
+  if (/Email address .* is invalid|Unable to validate email|invalid format/i.test(m)) return "Esse e-mail não é válido. Confira e tente de novo.";
+  if (/not authorized|Error sending (confirmation|recovery)/i.test(m)) return "Não conseguimos enviar o e-mail de confirmação agora. Tente de novo mais tarde.";
   if (/Email not confirmed/i.test(m)) return "Confirme seu e-mail pelo link que enviamos antes de entrar.";
   if (/Password should be at least/i.test(m)) return "A senha precisa ter pelo menos 6 caracteres.";
   if (/rate limit/i.test(m)) return "Muitas tentativas. Espere um pouco e tente de novo.";
@@ -19,6 +21,9 @@ const traduzErro = (e) => {
 };
 const ok = ({ data, error }) => { if (error) throw new Error(traduzErro(error)); return data; };
 
+// No app instalado (Capacitor) o endereço é https://localhost; os links de e-mail precisam voltar para o site público.
+const SITE = "https://blackfieldx9ops.github.io/clareira-app/";
+const voltarPara = () => (globalThis.Capacitor?.isNativePlatform?.() ? SITE : location.origin + location.pathname);
 export function criarApiSupabase(url, chave) {
   const sb = createClient(url, chave, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true } });
   let euCache = null;
@@ -55,12 +60,12 @@ export function criarApiSupabase(url, chave) {
     },
     aoMudarSessao(cb) { return sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") euCache = null; cb(ev); }).data.subscription.unsubscribe; },
     async cadastrar({ email, senha, nome, usuario }) {
-      const data = ok(await sb.auth.signUp({ email, password: senha, options: { data: { nome, usuario }, emailRedirectTo: location.origin + location.pathname } }));
+      const data = ok(await sb.auth.signUp({ email, password: senha, options: { data: { nome, usuario }, emailRedirectTo: voltarPara() } }));
       if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) throw new Error("Esse e-mail já tem conta. Tente entrar.");
       return { precisaConfirmar: !data.session };
     },
     async entrar({ email, senha }) { ok(await sb.auth.signInWithPassword({ email, password: senha })); euCache = null; return api.sessao(); },
-    async recuperarSenha(email) { ok(await sb.auth.resetPasswordForEmail(email, { redirectTo: location.origin + location.pathname })); },
+    async recuperarSenha(email) { ok(await sb.auth.resetPasswordForEmail(email, { redirectTo: voltarPara() })); },
     async trocarSenha(senha) { ok(await sb.auth.updateUser({ password: senha })); },
     async sair() { await sb.auth.signOut(); euCache = null; perfisCache.clear(); },
     eu: () => euCache,

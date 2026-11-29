@@ -142,4 +142,4 @@ async function iniciar() {
 iniciar();
 
 // PWA: instala o service worker (funciona offline para abrir o app e guarda a casca)
-if ("serviceWorker" in navigator && import.meta.env.PROD) addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));
+if ("serviceWorker" in navigator && import.meta.env.PROD && !globalThis.Capacitor?.isNativePlatform?.()) addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(() => {}));

@@ -14,3 +14,5 @@ src/assets/*.woff2
 ferramentas/*.jpg
 ferramentas/*.mp4
 ferramentas/*.wav
+# projeto Android gerado por ferramentas/gerar-apk.sh
+android/
