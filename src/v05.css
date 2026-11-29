@@ -1,0 +1,39 @@
+/* v0.5: selo, cidade, enquete, texto do áudio (arquivo separado para não mexer no estilo.css) */
+.selo { display: inline-grid; place-items: center; width: 16px; height: 16px; margin-left: 4px; vertical-align: -2px; color: var(--azul); flex: none; }
+.selo svg { width: 16px; height: 16px; }
+.veu-cidade .folha-cidade { max-height: 86vh; display: flex; flex-direction: column; }
+.busca-cidade { position: relative; margin: 4px 16px 8px; }
+.busca-cidade svg { position: absolute; left: 14px; top: 50%; width: 18px; height: 18px; transform: translateY(-50%); color: var(--tinta-3); }
+.busca-cidade .entrada { padding-left: 42px; }
+.lista-cidades { overflow-y: auto; min-height: 120px; max-height: 52vh; }
+.campo-cidade { display: grid; gap: 6px; }
+.campo-cidade .rot, .campo-enquete .rot { font-weight: 700; font-size: 14px; color: var(--tinta-2); }
+.cidade-btn { display: flex; align-items: center; gap: 10px; text-align: left; color: var(--tinta); }
+.cidade-btn svg { width: 18px; height: 18px; color: var(--azul); flex: none; }
+.cidade-btn span { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cidade-btn svg:last-child { color: var(--tinta-3); }
+.seg-escopo { margin-bottom: 8px; }
+.escopo-sub { display: flex; align-items: center; gap: 6px; margin: 0 0 12px; flex-wrap: wrap; }
+.escopo-sub svg { width: 15px; height: 15px; color: var(--azul); }
+.escopo-sub a { color: var(--azul); font-weight: 700; }
+.cidade-convite { margin: 0 14px 18px; }
+.cidade-tag { display: inline-flex; align-items: center; gap: 3px; }
+.cidade-tag svg { width: 13px; height: 13px; }
+.enquete { margin: 4px 16px 6px; display: grid; gap: 8px; }
+.enq-op { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding: 0 14px; border-radius: 14px; font-weight: 700; text-align: left; overflow: hidden; }
+button.enq-op { box-shadow: inset 0 0 0 1.5px var(--azul); color: var(--azul); background: transparent; }
+button.enq-op:active { background: var(--azul-fundo); }
+.enq-op.res { background: var(--chip); color: var(--tinta); }
+.enq-op.res i { position: absolute; inset: 0 auto 0 0; background: color-mix(in srgb, var(--azul) 22%, transparent); border-radius: 14px; transition: width .4s; }
+.enq-op.res.minha i { background: color-mix(in srgb, var(--azul) 38%, transparent); }
+.enq-op.res span, .enq-op.res b { position: relative; display: inline-flex; align-items: center; gap: 6px; }
+.enq-op.res svg { width: 16px; height: 16px; color: var(--azul); }
+.enq-rod { color: var(--tinta-3); font-size: 13px; }
+.campo-enquete { display: grid; gap: 8px; margin: 4px 16px 10px; }
+.campo-enquete #enqOps { display: grid; gap: 8px; }
+.texto-audio { margin: 6px 16px 0; }
+.chat .texto-audio, .msg .texto-audio { margin: 4px 0 0; }
+.ver-texto { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 13.5px; color: var(--azul); min-height: 32px; }
+.ver-texto svg { width: 15px; height: 15px; }
+.texto-audio p { margin: 4px 0 0; padding: 8px 12px; border-radius: 12px; background: var(--suave); white-space: pre-wrap; word-break: break-word; font-size: 14.5px; line-height: 1.45; }
+.ditado-aviso { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--tinta-3); }
