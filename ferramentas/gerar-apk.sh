@@ -12,7 +12,7 @@ M=android/app/src/main
 # permissões de câmera e microfone (gravar áudio e vídeo no app)
 grep -q RECORD_AUDIO $M/AndroidManifest.xml || sed -i 's|    <uses-permission android:name="android.permission.INTERNET" />|    <uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />|' $M/AndroidManifest.xml
 sed -i 's/#FFFFFF/#0F1626/' $M/res/values/ic_launcher_background.xml
-sed -i 's/versionName "1.0"/versionName "0.2.0"/' android/app/build.gradle
+sed -i -E 's/versionName "[^"]+"/versionName "0.3.0"/; s/versionCode [0-9]+/versionCode 3/' android/app/build.gradle
 # ícones e tela de abertura a partir dos ícones do PWA (precisa de python3 + Pillow)
 python3 - <<'PY'
 from PIL import Image, ImageDraw
