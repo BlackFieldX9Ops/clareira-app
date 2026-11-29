@@ -16,6 +16,28 @@
   <script>(function(){try{var t=localStorage.getItem("clareira-tema");if(t&&t!=="sistema")document.documentElement.setAttribute("data-tema",t)}catch(e){}})()</script>
 </head>
 <body>
+  <div id="splash" aria-label="Carregando a Clareira">
+    <style>
+      #splash{position:fixed;inset:0;z-index:999;display:grid;place-items:center;align-content:center;gap:14px;background:radial-gradient(120% 80% at 50% 30%,#2F7BFF 0%,#1E6BFF 45%,#0A3BCB 100%);color:#fff;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;transition:opacity .45s ease,visibility .45s}
+      #splash.sai{opacity:0;visibility:hidden}
+      #splash .sp-folha{width:96px;height:96px;filter:drop-shadow(0 10px 24px rgba(0,20,80,.35));animation:spBrota 1.1s cubic-bezier(.2,.9,.3,1.2) both,spBalanca 2.6s ease-in-out 1.1s infinite}
+      #splash .sp-folha .nervura{stroke-dasharray:40;stroke-dashoffset:40;animation:spRisca .9s ease .5s forwards}
+      #splash b{font-size:38px;font-weight:800;letter-spacing:-.03em;animation:spSobe .7s ease .35s both}
+      #splash small{font-size:13px;letter-spacing:.14em;text-transform:uppercase;opacity:.85;animation:spSobe .7s ease .55s both}
+      #splash .sp-luz{position:absolute;width:260px;height:260px;border-radius:50%;background:radial-gradient(rgba(255,255,255,.28),transparent 65%);animation:spPulsa 2.4s ease-in-out infinite;pointer-events:none}
+      @keyframes spBrota{from{transform:scale(.2) rotate(-35deg);opacity:0}to{transform:none;opacity:1}}
+      @keyframes spBalanca{50%{transform:rotate(-6deg) translateY(-3px)}}
+      @keyframes spRisca{to{stroke-dashoffset:0}}
+      @keyframes spSobe{from{transform:translateY(12px);opacity:0}to{transform:none;opacity:1}}
+      @keyframes spPulsa{50%{transform:scale(1.15);opacity:.6}}
+      @media (prefers-reduced-motion:reduce){#splash *{animation:none!important;stroke-dashoffset:0!important}}
+    </style>
+    <span class="sp-luz"></span>
+    <svg class="sp-folha" viewBox="0 0 48 48" aria-hidden="true"><defs><linearGradient id="spG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#CFE2FF"/></linearGradient></defs>
+      <path d="M41 5C22 5 7 15 7 30c0 5 2 9.5 5.5 12.5C15 32 22 24 32 18.5 23 25 17.5 32 15 44c2.5.8 5 1 7.5 1C36 45 43 33 41 5z" fill="url(#spG)"/>
+      <path class="nervura" d="M15 44c2.5-12 8-19 17-25.5" fill="none" stroke="#1E6BFF" stroke-opacity=".6" stroke-width="1.8" stroke-linecap="round"/></svg>
+    <b>Clareira</b><small>Conecte • Compartilhe • Explore</small>
+  </div>
   <div class="app">
     <main id="tela" aria-live="polite"></main>
     <nav class="barra oculta" id="barra" aria-label="Navegação principal"></nav>
