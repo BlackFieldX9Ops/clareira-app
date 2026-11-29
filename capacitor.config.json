@@ -1,0 +1,6 @@
+{
+  "appId": "br.clareira.app",
+  "appName": "Clareira",
+  "webDir": "dist",
+  "android": { "backgroundColor": "#0F1626" }
+}

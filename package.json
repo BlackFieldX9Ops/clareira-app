@@ -13,12 +13,16 @@
     "banco:setup": "node ferramentas/gerar-setup-sql.mjs",
     "teste:rls": "sh supabase/teste/rodar.sh",
     "teste:app": "node ferramentas/testar-app.mjs",
-    "teste:e2e": "node ferramentas/supabase-falso.mjs"
+    "teste:e2e": "node ferramentas/supabase-falso.mjs",
+    "apk": "sh ferramentas/gerar-apk.sh"
   },
   "dependencies": {
+    "@capacitor/android": "^8.6.3",
+    "@capacitor/core": "^8.6.3",
     "@supabase/supabase-js": "^2.119.2"
   },
   "devDependencies": {
+    "@capacitor/cli": "^8.6.3",
     "vite": "^7.0.0"
   }
 }
