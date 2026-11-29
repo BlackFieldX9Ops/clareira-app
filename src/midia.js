@@ -43,9 +43,30 @@ export async function criarGravador() {
   const partes = []; const inicio = Date.now();
   rec.ondataavailable = (e) => e.data.size && partes.push(e.data);
   rec.start(250);
+  // nível do microfone (para a onda ao vivo e para desenhar a onda do áudio gravado)
+  let ctx = null, an = null, buf = null; const picos = [];
+  try { ctx = new (globalThis.AudioContext || globalThis.webkitAudioContext)(); an = ctx.createAnalyser(); an.fftSize = 512; ctx.createMediaStreamSource(stream).connect(an); buf = new Uint8Array(an.fftSize); } catch { /* sem Web Audio */ }
+  const nivel = () => { if (!an) return 0.3 + 0.3 * Math.random(); an.getByteTimeDomainData(buf); let m = 0; for (const v of buf) m = Math.max(m, Math.abs(v - 128)); return Math.min(1, m / 70); };
+  const amostra = setInterval(() => picos.push(nivel()), 100);
+  const fecharCtx = () => { clearInterval(amostra); try { ctx?.close(); } catch { /* */ } };
   return {
+    nivel, picos: () => picos.slice(),
     segundos: () => (Date.now() - inicio) / 1000,
-    parar: () => new Promise((r) => { rec.onstop = () => { stream.getTracks().forEach((t) => t.stop()); const tipo = (rec.mimeType || "audio/webm").split(";")[0]; r(new Blob(partes, { type: tipo })); }; rec.stop(); }),
-    cancelar: () => { try { rec.stop(); } catch { /* já parado */ } stream.getTracks().forEach((t) => t.stop()); },
+    parar: () => new Promise((r) => { fecharCtx(); rec.onstop = () => { stream.getTracks().forEach((t) => t.stop()); const tipo = (rec.mimeType || "audio/webm").split(";")[0]; r(new Blob(partes, { type: tipo })); }; rec.stop(); }),
+    cancelar: () => { fecharCtx(); try { rec.stop(); } catch { /* já parado */ } stream.getTracks().forEach((t) => t.stop()); },
   };
 }
+
+// onda de um áudio: 28 barras a partir do arquivo (fica guardada para não decodificar de novo)
+const ondas = new Map();
+export async function ondaDe(url, n = 28) {
+  if (ondas.has(url)) return ondas.get(url);
+  const p = (async () => {
+    const ab = await (await fetch(url)).arrayBuffer(); const ctx = new (globalThis.OfflineAudioContext || globalThis.webkitOfflineAudioContext)(1, 44100, 44100);
+    const au = await ctx.decodeAudioData(ab); const d = au.getChannelData(0); const passo = Math.floor(d.length / n) || 1; const r = [];
+    for (let i = 0; i < n; i++) { let m = 0; for (let j = i * passo; j < (i + 1) * passo && j < d.length; j += 16) m = Math.max(m, Math.abs(d[j])); r.push(m); }
+    const max = Math.max(...r, 0.01); return { picos: r.map((v) => 0.12 + 0.88 * (v / max)), dur: au.duration };
+  })().catch(() => null);
+  ondas.set(url, p); return p;
+}
+export const reduzirPicos = (ps, n = 28) => { if (!ps.length) return Array(n).fill(0.3); const r = []; for (let i = 0; i < n; i++) { const a = Math.floor((i * ps.length) / n), b = Math.max(a + 1, Math.floor(((i + 1) * ps.length) / n)); r.push(Math.max(...ps.slice(a, b))); } const m = Math.max(...r, 0.05); return r.map((v) => 0.12 + 0.88 * (v / m)); };
