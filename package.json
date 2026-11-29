@@ -9,7 +9,9 @@
     "dev": "vite",
     "prebuild": "node ferramentas/binarios.mjs restaurar",
     "build": "vite build",
+    "build:demo": "vite build --mode demo --outDir dist-demo",
     "preview": "vite preview --port 4173",
+    "preview:demo": "vite preview --outDir dist-demo --port 4173",
     "banco:setup": "node ferramentas/gerar-setup-sql.mjs",
     "teste:rls": "sh supabase/teste/rodar.sh",
     "teste:app": "node ferramentas/testar-app.mjs",
@@ -18,6 +20,7 @@
   },
   "dependencies": {
     "@capacitor/android": "^8.6.3",
+    "@capacitor/app": "^8.1.2",
     "@capacitor/core": "^8.6.3",
     "@supabase/supabase-js": "^2.119.2"
   },

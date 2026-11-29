@@ -9,6 +9,7 @@ ferramentas/bin/
 .teste/
 # binários: guardados em texto na pasta binarios/ (recriados por ferramentas/binarios.mjs)
 public/demo/*.webp
+public/demo/*.mp4
 public/icones/*.png
 src/assets/*.woff2
 ferramentas/*.jpg
@@ -16,3 +17,4 @@ ferramentas/*.mp4
 ferramentas/*.wav
 # projeto Android gerado por ferramentas/gerar-apk.sh
 android/
+dist-demo
