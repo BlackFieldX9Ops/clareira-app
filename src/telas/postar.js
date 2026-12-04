@@ -7,8 +7,9 @@ import { campoCidadeHTML, preencherCampos, campoEnqueteHTML, lerEnquete, criarDi
 import { htmlEditor, desenharFigs, ligarEditor, acoesEditor, escolherMusica, renderizarClarao } from "./clarao-editor.js";
 
 export async function telaPostar(_, q) {
-  const meus = await api.meusGrupos();
-  const st = { tipo: q.tipo || "foto", blob: null, url: null, destino: q.destino === "clarao" ? "clarao" : q.grupo || "", grav: null, timer: null, extras: [], marcados: [], figuras: [], musica: null, sel: null };
+  const [meus, dados] = await Promise.all([api.meusGrupos(), api.meusDados().catch(() => ({}))]);
+  const publicoPadrao = dados?.config?.publico_padrao === "conexoes" ? "conexoes" : "todos";
+  const st = { publico: publicoPadrao, publicoClarao: q.publico === "melhores" ? "melhores" : "todos", tipo: q.tipo || "foto", blob: null, url: null, destino: q.destino === "clarao" ? "clarao" : q.grupo || "", grav: null, timer: null, extras: [], marcados: [], figuras: [], musica: null, sel: null };
   const accept = { foto: "image/*", video: "video/*", audio: "audio/*" };
   const desenharPrevia = () => {
     const el = $("#previa"); if (!el) return;
@@ -50,7 +51,19 @@ export async function telaPostar(_, q) {
         <button type="button" class="chip ${!st.destino ? "on" : ""}" data-a="destino" data-g="">${icon("user")}Meu perfil</button>
         <button type="button" class="chip ${st.destino === "clarao" ? "on" : ""}" data-a="destino" data-g="clarao">${icon("star")}Clarão · 24 h</button>
         ${meus.map((g) => `<button type="button" class="chip ${st.destino === g.id ? "on" : ""}" data-a="destino" data-g="${g.id}">${icon("users")}${esc(g.nome)}</button>`).join("")}</div>
-        <span class="dica">${meus.length ? "No perfil, quem te segue vê. No grupo, os membros veem." : "Quem te segue vê no Início. Entre em grupos para postar neles também."} O Clarão aparece no topo do Início de quem te segue e some em 24 horas.</span></div>
+        <span class="dica" id="dicaDest">${meus.length ? "No perfil, quem te segue vê. No grupo, os membros veem." : "Quem te segue vê no Início. Entre em grupos para postar neles também."} O Clarão aparece no topo do Início de quem te segue e some em 24 horas.</span></div>
+      <div class="campo" id="opcPost" ${st.destino === "clarao" ? "hidden" : ""}>
+        <div id="pubBox" ${st.destino ? "hidden" : ""}><span>Público</span><div class="chips" style="padding:0;flex-wrap:wrap">
+          <button type="button" class="chip ${st.publico === "todos" ? "on" : ""}" data-a="publico" data-k="todos">${icon("globe")}Qualquer pessoa</button>
+          <button type="button" class="chip ${st.publico === "conexoes" ? "on" : ""}" data-a="publico" data-k="conexoes">${icon("users")}Só conexões</button></div></div>
+        <div class="cartao" style="margin-top:8px">
+          <label class="linha alternar">${icon("comment")}<span class="meio"><b>Desativar comentários</b><small>Dá para mudar depois no ⋯ do post</small></span><input type="checkbox" name="coff" class="chave"></label>
+          <label class="linha alternar">${icon("eye")}<span class="meio"><b>Conteúdo sensível</b><small>Aparece desfocado, com aviso, para quem escolheu assim</small></span><input type="checkbox" name="sensivel" class="chave"></label></div>
+      </div>
+      <div class="campo" id="opcClarao" ${st.destino === "clarao" ? "" : "hidden"}><span>Quem vê o Clarão</span><div class="chips" style="padding:0;flex-wrap:wrap">
+          <button type="button" class="chip ${st.publicoClarao === "todos" ? "on" : ""}" data-a="publicoClarao" data-k="todos">${icon("users")}Todos</button>
+          <button type="button" class="chip ${st.publicoClarao === "melhores" ? "on" : ""}" data-a="publicoClarao" data-k="melhores">${icon("star")}Melhores amigos</button></div>
+        <span class="dica">Melhores amigos veem com anel verde e uma ⭐. Ninguém é avisado de estar na lista. <a href="#/melhores-amigos?de=clarao" style="color:var(--azul);font-weight:700">Editar lista</a></span></div>
       <p class="erro" role="alert"></p>
     </form>
     <div class="progresso oculto" id="prog"><i></i></div>
@@ -83,7 +96,10 @@ export async function telaPostar(_, q) {
     acoes: {
       ...acoesEditor(st, { redesenhar: desenharPrevia }),
       tipo: (el) => { st.tipo = el.dataset.k; st.blob = null; st.extras = []; st.figuras = []; st.sel = null; if (st.musica?.url) URL.revokeObjectURL(st.musica.url); st.musica = null; st._aud?.pause(); $("#arq").multiple = st.tipo === "foto"; document.querySelectorAll("[data-a=tipo]").forEach((c) => c.classList.toggle("on", c === el)); $("#arq").accept = accept[st.tipo] || ""; desenharPrevia(); },
-      destino: (el) => { st.destino = el.dataset.g; if (st.destino === "clarao") st.extras = []; desenharPrevia(); $("#marcarBox").hidden = st.destino === "clarao"; $("#cidadeBox").hidden = !!st.destino; if (st.destino === "clarao") { $("#enqBox").hidden = true; $("#btnEnq").hidden = false; } document.querySelectorAll("[data-a=destino]").forEach((c) => c.classList.toggle("on", c === el)); },
+      destino: (el) => { st.destino = el.dataset.g; if (st.destino === "clarao") st.extras = []; desenharPrevia(); $("#marcarBox").hidden = st.destino === "clarao"; $("#cidadeBox").hidden = !!st.destino; if (st.destino === "clarao") { $("#enqBox").hidden = true; $("#btnEnq").hidden = false; }
+        $("#opcPost").hidden = st.destino === "clarao"; $("#opcClarao").hidden = st.destino !== "clarao"; $("#pubBox").hidden = !!st.destino; document.querySelectorAll("[data-a=destino]").forEach((c) => c.classList.toggle("on", c === el)); },
+      publico: (el) => { st.publico = el.dataset.k; document.querySelectorAll("[data-a=publico]").forEach((c) => c.classList.toggle("on", c === el)); },
+      publicoClarao: (el) => { st.publicoClarao = el.dataset.k; document.querySelectorAll("[data-a=publicoClarao]").forEach((c) => c.classList.toggle("on", c === el)); },
       tirar: () => { if (st.extras.length) { const n = st.extras.shift(); st.blob = n.blob; st.url = n.url; } else { st.blob = null; st.figuras = []; st.sel = null; if (st.musica?.url) URL.revokeObjectURL(st.musica.url); st.musica = null; } desenharPrevia(); },
       tirarFoto: (el) => { const i = +el.dataset.i; if (i === 0) { acoesTirar(); return; } st.extras.splice(i - 1, 1); desenharPrevia(); },
       marcar: async () => {
@@ -119,7 +135,7 @@ export async function telaPostar(_, q) {
               const r = await renderizarClarao({ blob, tipo, url: st.url, figuras: st.figuras || [], musica: st.musica, aoProgresso: (p) => { btn.textContent = `Preparando… ${Math.round(p * 100)}%`; } });
               blob = r.blob; tipo = r.tipo;
             }
-            await api.criarClarao({ blob, tipo, legenda: legenda.slice(0, 200), musica: st.musica?.nome || null, musicaInicio: st.musica?.inicio ?? null }); toast("Clarão publicado! Some em 24 horas."); trocar("#/inicio");
+            await api.criarClarao({ blob, tipo, legenda: legenda.slice(0, 200), musica: st.musica?.nome || null, musicaInicio: st.musica?.inicio ?? null, publico: st.publicoClarao }); toast(st.publicoClarao === "melhores" ? "Clarão publicado para os melhores amigos ⭐" : "Clarão publicado! Some em 24 horas."); trocar("#/inicio");
           } catch (e) { err.textContent = e.message; btn.classList.remove("carregando"); btn.textContent = "Publicar"; }
           return;
         }
@@ -127,7 +143,8 @@ export async function telaPostar(_, q) {
         try {
           const enquete = $("#enqBox").hidden ? null : lerEnquete(f);
           const id = await api.criarPost({ legenda, blob: st.tipo === "texto" ? null : st.blob, tipo: st.tipo, grupoId: st.destino || null, extras: st.tipo === "foto" ? st.extras.map((x) => x.blob) : [], marcados: st.marcados.map((m) => m.id),
-            cidadeId: st.destino ? null : +f.cidade_id.value || null, transcricao: st.tipo === "audio" && st.blob === st.blobDitado ? st.transcricao : null, enquete });
+            cidadeId: st.destino ? null : +f.cidade_id.value || null, transcricao: st.tipo === "audio" && st.blob === st.blobDitado ? st.transcricao : null, enquete,
+            publico: st.destino ? "todos" : st.publico, sensivel: !!f.sensivel.checked, comentariosOff: !!f.coff.checked });
           $("#prog i").style.width = "100%"; toast("Publicado!"); trocar(`#/post/${id}`);
         } catch (e) { err.textContent = e.message; btn.classList.remove("carregando"); btn.textContent = "Publicar"; $("#prog").classList.add("oculto"); }
       },

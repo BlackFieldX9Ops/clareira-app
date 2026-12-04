@@ -4,16 +4,17 @@ import { lerMeta } from "./clarao-editor.js";
 import { selo, campoCidadeHTML, preencherCampos } from "../v05.js";
 import { $, $$, icon, av, esc, toast, topo, vazio, linkify, tempo, folhaOpcoes, fecharFolha } from "../ui.js";
 import { render, voltar } from "../main.js";
-import { sair } from "./conta.js";
+import { confirmarSair } from "./configuracoes.js";
 import { prepararFoto } from "../midia.js";
 import { menuPerfil } from "./seguranca.js";
+import { modoSensivel } from "../v06.js";
 
-const celula = (p) => `<a href="${p.lampejo ? `#/lampejos?id=${p.id}` : `#/post/${p.id}`}" aria-label="Abrir post">${p.extras?.length ? `<span class="tipo multi">${icon("grade")}</span>` : ""}${p.midia_tipo === "foto" ? `<img src="${esc(p.midia_url)}" alt="" loading="lazy">`
+const celula = (p) => `<a href="${p.lampejo ? `#/lampejos?id=${p.id}` : `#/post/${p.id}`}" aria-label="Abrir post"${p.sensivel && (p.autor?.id || p.autor) !== api.eu()?.id && modoSensivel() !== "mostrar" ? ' class="sens"' : ""}>${p._fixo ? `<span class="fixo" title="Fixado">${icon("pin")}</span>` : ""}${p.extras?.length ? `<span class="tipo multi">${icon("grade")}</span>` : ""}${p.midia_tipo === "foto" ? `<img src="${esc(p.midia_url)}" alt="" loading="lazy">`
   : p.midia_tipo === "video" ? `<video src="${esc(p.midia_url)}#t=0.5" muted playsinline preload="metadata"></video><span class="tipo">${icon("play")}</span>`
   : p.midia_tipo === "audio" ? `<span style="display:grid;justify-items:center;gap:4px;color:var(--azul)">${icon("mic")}<small class="dica">${esc((p.legenda || "Áudio").slice(0, 30))}</small></span>`
   : `<span class="txt">${esc(p.legenda.slice(0, 90))}</span>`}</a>`;
 
-const ABAS = [["posts", "grade", "Posts"], ["lampejos", "lampejo", "Lampejos"], ["repostados", "repost", "Repostados"], ["marcados", "marcado", "Marcados"]];
+const ABAS = [["posts", "grade", "Posts"], ["lampejos", "lampejo", "Lampejos"], ["repostados", "repost", "Repostados"], ["marcados", "marcado", "Marcados"], ["sobre", "info", "Sobre"]];
 let verSugestoes = true; const dispensadas = new Set(JSON.parse(localStorage.getItem("clareira-sug-fora") || "[]"));
 const hostDe = (u) => { try { return new URL(/^https?:/i.test(u) ? u : "https://" + u).host.replace(/^www\./, ""); } catch { return u; } };
 const linkSite = (u) => (/^https?:/i.test(u) ? u : "https://" + u);
@@ -23,7 +24,10 @@ async function itensDaAba(p, aba) {
   if (aba === "repostados") return api.feed({ repostou: p.id });
   if (aba === "marcados") return api.feed({ marcado: p.id });
   if (aba === "salvos") return api.feed({ salvos: true });
-  return api.feed({ autor: p.id });
+  if (aba === "sobre") return [];
+  // fixados (até 3) primeiro, com o alfinete
+  const [fix, todos] = await Promise.all([api.fixados ? api.fixados(p.id).catch(() => []) : [], api.feed({ autor: p.id })]);
+  const ids = new Set(fix.map((x) => x.id)); return [...fix.map((x) => ({ ...x, _fixo: true })), ...todos.filter((x) => !ids.has(x.id))];
 }
 const cartaoSug = (x) => `<div class="sug" data-sug="${x.id}"><button class="sug-x" data-a="dispensar" data-id="${x.id}" aria-label="Dispensar">${icon("close")}</button>
   <a href="#/perfil/${esc(x.usuario || x.id)}">${av(x, 64)}</a><b>${esc(x.nome)}</b><small>${esc(x.motivo || "Sugestões para você")}</small>
@@ -36,9 +40,11 @@ export async function telaPerfil({ u } = {}, q = {}) {
   const meu = p.id === eu.id; const un = esc(p.usuario || p.id);
   const aba = (meu ? [...ABAS, ["salvos"]] : ABAS).some(([k]) => k === q.aba) ? q.aba : "posts";
   const pode = p.podeVer && !p.bloqueei;
-  const [itens, destaques, sugs, painel, claroes] = await Promise.all([
+  const [itens, destaques, sugs, painel, claroes, conexao, melhores] = await Promise.all([
     pode ? itensDaAba(p, aba) : [], pode ? api.destaques(p.id).catch(() => []) : [],
-    verSugestoes ? api.sugestoes().catch(() => []) : [], meu ? api.painel().catch(() => null) : null, meu ? api.claroes().catch(() => []) : []]);
+    verSugestoes ? api.sugestoes().catch(() => []) : [], meu ? api.painel().catch(() => null) : null, meu ? api.claroes().catch(() => []) : [],
+    meu || p.bloqueei ? null : api.conexaoCom?.(p.id).catch(() => null), meu ? [] : api.melhoresAmigos?.().catch(() => []) || []]);
+  p.conexao = conexao; p.melhorAmigo = (melhores || []).some((x) => x.id === p.id);
   if (!meu) api.registrarVisita(p.id).catch(() => {});
   const temClarao = claroes.some((g) => g.autor.id === p.id);
   const links = [p.whatsapp && `<a class="chip-link" href="https://wa.me/${esc(p.whatsapp)}" target="_blank" rel="noopener">${icon("whats")}WhatsApp</a>`, p.site && `<a class="chip-link" href="${esc(linkSite(p.site))}" target="_blank" rel="noopener noreferrer">${icon("link")}${esc(hostDe(p.site))}</a>`].filter(Boolean);
@@ -52,6 +58,7 @@ export async function telaPerfil({ u } = {}, q = {}) {
       <button class="perfil-nome" data-a="${meu ? "menuConta" : "nada"}">${p.privado ? icon("lock") : ""}<b>${esc(p.usuario)}</b>${meu ? icon("chevdown") : ""}</button>
       <span class="cresce"></span>
       ${meu ? `<a class="ibtn liso" href="#/notificacoes" aria-label="Notificações">${icon("bell")}<span class="badge" data-badge-notif hidden></span></a><button class="ibtn liso" data-a="menuPerfilProprio" aria-label="Menu">${icon("menu")}</button>` : `<button class="ibtn liso" data-a="menuPerfil" aria-label="Mais opções do perfil">${icon("more")}</button>`}</header>
+    ${p.capa_url ? `<div class="pf-capa"><img src="${esc(p.capa_url)}" alt=""></div>` : ""}
     <section class="pf">
       <div class="pf-lin">
         <div class="pf-av">
@@ -72,7 +79,9 @@ export async function telaPerfil({ u } = {}, q = {}) {
       <div class="pf-acoes">${meu ? `<a class="btn suave" href="#/editar-perfil">Editar perfil</a><button class="btn suave" data-a="compartilharPerfil">Compartilhar perfil</button>`
         : p.bloqueei ? `<button class="btn suave" data-a="desbloquear">${icon("ban")}Desbloquear</button>`
         : `${botaoSeguir}<button class="btn suave" data-a="mensagem">Mensagem</button>`}
-        ${p.bloqueei ? "" : `<button class="btn suave quad ${verSugestoes ? "on" : ""}" data-a="alternarSug" aria-label="Sugestões de pessoas" aria-pressed="${verSugestoes}">${icon("userplus")}</button>`}</div>
+        ${meu ? `<button class="btn suave quad ${verSugestoes ? "on" : ""}" data-a="alternarSug" aria-label="Sugestões de pessoas" aria-pressed="${verSugestoes}">${icon("userplus")}</button>`
+          : p.bloqueei ? "" : `<button class="btn suave quad ${p.conexao === "conectados" ? "con-on" : ""}" data-a="conexao" aria-label="${{ conectados: "Conectados", enviado: "Pedido de conexão enviado", recebido: "Responder pedido de conexão" }[p.conexao] || "Pedir conexão"}">${icon(p.conexao === "conectados" ? "users" : p.conexao === "enviado" ? "duracao" : p.conexao === "recebido" ? "check" : "users")}</button>`}</div>
+      ${!meu && p.conexao === "conectados" ? `<span class="tag">${icon("users")}Conectados</span>` : !meu && p.conexao === "recebido" ? `<button class="tag" data-a="conexao">${icon("userplus")}Quer se conectar com você</button>` : ""}
     </section>
     ${verSugestoes && sugVis.length ? `<div class="sec sec-linha"><h2>Encontrar pessoas</h2><a href="#/buscar">Ver tudo</a></div><div class="sugs">${sugVis.map(cartaoSug).join("")}</div>` : ""}
     ${pode && (destaques.length || meu) ? `<div class="destaques">${meu ? `<button class="dq" data-a="novoDestaque"><span class="dq-c novo">${icon("plus")}</span><small>Novo</small></button>` : ""}
@@ -80,6 +89,7 @@ export async function telaPerfil({ u } = {}, q = {}) {
     ${pode ? `<div class="abas-pf" role="tablist">${(meu ? [...ABAS, ["salvos", "salvar", "Salvos"]] : ABAS).map(([k, ic, l]) => `<a role="tab" class="${aba === k ? "on" : ""}" href="#/perfil/${un}?aba=${k}" data-trocar aria-label="${l}" aria-selected="${aba === k}">${icon(ic)}</a>`).join("")}</div>` : ""}
     ${p.bloqueei ? vazio("ban", "Você bloqueou esta pessoa", "Ela não vê seu perfil nem seus posts e não consegue te mandar mensagem. Ela não é avisada.")
       : !p.podeVer ? `<div class="vazio privada">${icon("lock")}<b>Esta conta é privada</b><p>Siga para ver as fotos, vídeos e Lampejos de ${esc(p.nome.split(" ")[0])}.</p></div>`
+      : aba === "sobre" ? sobreHTML(p, meu)
       : itens.length ? `<div class="grade ${aba === "lampejos" ? "alta" : ""}">${itens.map(celula).join("")}</div>`
       : vazio(ABAS.find(([k]) => k === aba)?.[1] || "salvar", ...{
         posts: [meu ? "Seu primeiro post" : "Nenhum post ainda", meu ? "Toque no + para postar uma foto, vídeo ou áudio." : "Quando postar, aparece aqui."],
@@ -95,14 +105,11 @@ export async function telaPerfil({ u } = {}, q = {}) {
       },
       cancelarPedido: async () => { await api.cancelarPedido(p.id); toast("Pedido cancelado"); render(); },
       menuPerfil: () => menuPerfil(p),
+      conexao: () => menuConexao(p),
       nada: () => {},
       desbloquear: async (el) => { el.classList.add("carregando"); await api.desbloquear(p.id); toast("Desbloqueado(a)"); render(); },
       mensagem: async (el) => { el.classList.add("carregando"); try { const c = await api.abrirDireta(p.id); location.hash = `#/chat/${c}`; } finally { el.classList.remove("carregando"); } },
-      compartilharPerfil: async () => {
-        const url = `${location.origin}${location.pathname}#/perfil/${p.usuario}`;
-        if (navigator.share) { try { await navigator.share({ title: `${p.nome} na Clareira`, url }); } catch { /* cancelou */ } return; }
-        try { await navigator.clipboard.writeText(url); toast("Link do perfil copiado"); } catch { toast(url); }
-      },
+      compartilharPerfil: () => { location.hash = `#/qr/${p.usuario}`; },
       alternarSug: () => { verSugestoes = !verSugestoes; render(); },
       dispensar: (el) => { dispensadas.add(el.dataset.id); localStorage.setItem("clareira-sug-fora", JSON.stringify([...dispensadas])); el.closest(".sug").remove(); },
       seguirLinha,
@@ -111,11 +118,13 @@ export async function telaPerfil({ u } = {}, q = {}) {
       maisLinks: () => folhaOpcoes("Links", links.map((l) => ({ ic: "link", t: l.replace(/<[^>]+>/g, ""), f: () => {} }))),
       menuConta: () => folhaOpcoes(`@${p.usuario}`, [
         { ic: "edit", t: "Editar perfil", f: () => (location.hash = "#/editar-perfil") },
+        { ic: "settings", t: "Configurações", f: () => (location.hash = "#/ajustes") },
         { ic: "lock", t: p.privado ? "Conta privada · ligada" : "Conta pública", d: p.privado ? "Só quem você aprova vê seus posts" : "Qualquer pessoa vê seus posts", f: () => (location.hash = "#/editar-perfil") },
         ...(p.pedidos ? [{ ic: "userplus", t: `Pedidos para seguir (${p.pedidos})`, f: () => (location.hash = "#/pedidos") }] : []),
-        { ic: "logout", t: "Sair da conta", f: () => sair() }]),
+        { ic: "logout", t: "Sair da conta", f: () => confirmarSair() }]),
       menuPerfilProprio: () => folhaOpcoes("", [
-        { ic: "settings", t: "Ajustes e privacidade", f: () => (location.hash = "#/ajustes") },
+        { ic: "settings", t: "Configurações", d: "Conta, privacidade, aparência e mais", f: () => (location.hash = "#/ajustes") },
+        { ic: "users", t: "Conexões e pedidos", f: () => (location.hash = "#/conexoes") },
         { ic: "grafico", t: "Seu painel", d: "Visitas e alcance dos últimos 30 dias", f: () => (location.hash = "#/painel") },
         { ic: "salvar", t: "Salvos", f: () => (location.hash = `#/perfil/${un}?aba=salvos`) },
         { ic: "calendario", t: "Encontros", d: "Sua agenda de eventos", f: () => (location.hash = "#/encontros") },
@@ -226,12 +235,14 @@ export async function seguirLinha(el) {
 const GENEROS = [["", "Selecionar"], ["feminino", "Feminino"], ["masculino", "Masculino"], ["nao_binario", "Não binário"], ["outro", "Outro"], ["prefiro_nao_dizer", "Prefiro não dizer"]];
 export const dataLonga = (iso) => (iso ? new Date(iso + "T12:00:00").toLocaleDateString("pt-BR", { day: "numeric", month: "long", year: "numeric" }) : "");
 export async function telaEditar() {
-  const [eu, dados] = await Promise.all([api.perfil(api.eu().id), api.meusDados().catch(() => ({}))]); let novaFoto = null;
-  const hoje13 = new Date(Date.now() - 13 * 365.25 * 864e5).toISOString().slice(0, 10);
+  const [eu, dados] = await Promise.all([api.perfil(api.eu().id), api.meusDados().catch(() => ({}))]); let novaFoto = null, novaCapa, exp = [...(eu.experiencia || [])], form = [...(eu.formacao || [])];
+  const d18 = new Date(); d18.setFullYear(d18.getFullYear() - 18); const hoje18 = d18.toISOString().slice(0, 10);
   const campo = (rot, ic, inner, extra = "") => `<label class="campo-ed">${ic ? icon(ic) : ""}<span class="rot">${rot}</span>${inner}${extra}</label>`;
   return { nav: "perfil", semBarra: true, html: `${topo("Editar perfil", { voltar: "#/perfil", acoes: `<button class="btn sm" form="formEd" type="submit">Salvar</button>` })}
     <form class="form form-ed" data-a="salvar" id="formEd">
-      <div class="troca-foto"><span id="fotoAv">${av(eu, 88)}</span><label class="link-azul" for="fotoArq">Trocar foto</label><input id="fotoArq" type="file" accept="image/*" hidden></div>
+      <label class="ed-capa" for="capaArq" aria-label="Trocar capa"><i id="capaImg">${eu.capa_url ? `<img src="${esc(eu.capa_url)}" alt="">` : ""}</i><span>${icon("camera")}${eu.capa_url ? "Trocar capa" : "Adicionar capa"}</span></label><input id="capaArq" type="file" accept="image/*" hidden>
+      ${eu.capa_url ? `<button type="button" class="link-azul sm" data-a="tirarCapa" style="display:block;margin:4px auto 0">Remover capa</button>` : ""}
+      <div class="troca-foto"><label for="fotoArq" class="av-toque" aria-label="Trocar foto"><span id="fotoAv">${av(eu, 88)}</span><span class="cam-ic">${icon("camera")}</span></label><label class="link-azul" for="fotoArq">Trocar foto</label><input id="fotoArq" type="file" accept="image/*" hidden></div>
       <div class="cartao grupo-ed">
         ${campo("Nome", "", `<input name="nome" value="${esc(eu.nome)}" maxlength="60" required>`)}
         ${campo("Nome de usuário", "", `<input name="usuario" value="${esc(eu.usuario)}" maxlength="30" autocapitalize="none" autocomplete="username" required>`)}
@@ -244,10 +255,18 @@ export async function telaEditar() {
         ${campo("WhatsApp", "whats", `<input name="whatsapp" value="${esc(eu.whatsapp || "")}" maxlength="20" inputmode="tel" placeholder="DDD + número (ex.: 81 99999-0000)">`)}
       </div>
       <div class="cartao grupo-ed">
-        ${campo("Data de nascimento", "calendario", `<input name="nascimento" type="date" value="${esc(dados.nascimento || "")}" max="${hoje13}" min="1900-01-01">`, `<small class="cont" id="nascTxt">${dataLonga(dados.nascimento)}</small>`)}
+        ${campo("Data de nascimento", "calendario", `<input name="nascimento" type="date" value="${esc(dados.nascimento || "")}" max="${hoje18}" min="1900-01-01">`, `<small class="cont" id="nascTxt">${dataLonga(dados.nascimento)}</small>`)}
         ${campo("Gênero", "user", `<select name="genero">${GENEROS.map(([k, l]) => `<option value="${k}" ${(dados.genero || "") === k ? "selected" : ""}>${l}</option>`).join("")}</select>`)}
         <p class="dica" style="padding:0 14px 10px">Data de nascimento e gênero não aparecem no seu perfil. Só você vê.</p>
       </div>
+      <div class="sec" id="profissional"><h2>Perfil profissional</h2><small>Aparece na aba “Sobre” do seu perfil. Tudo opcional.</small></div>
+      <div class="cartao grupo-ed">
+        ${campo("Cargo", "", `<input name="cargo" value="${esc(eu.cargo || "")}" maxlength="80" placeholder="Ex.: Designer de produto">`)}
+        ${campo("Empresa", "", `<input name="empresa" value="${esc(eu.empresa || "")}" maxlength="80" placeholder="Onde você trabalha">`)}
+        ${campo("Competências", "", `<input name="competencias" value="${esc((eu.competencias || []).join(", "))}" maxlength="800" placeholder="Separe por vírgula: Figma, UX, Pesquisa">`)}
+      </div>
+      <div class="cartao grupo-ed"><div class="lista-ed" id="expLista"></div><button type="button" class="linha" data-a="maisExp">${icon("plus")}<span class="meio"><b>Adicionar experiência</b></span></button></div>
+      <div class="cartao grupo-ed"><div class="lista-ed" id="formLista"></div><button type="button" class="linha" data-a="maisForm">${icon("plus")}<span class="meio"><b>Adicionar formação</b></span></button></div>
       <div class="cartao grupo-ed">
         <label class="linha alternar">${icon("lock")}<span class="meio"><b>Conta privada</b><small>Só quem você aprovar vê seus posts, Lampejos e destaques. Nome, foto e bio continuam visíveis.</small></span><input type="checkbox" name="privado" class="chave" ${eu.privado ? "checked" : ""}></label>
       </div>
@@ -256,25 +275,70 @@ export async function telaEditar() {
     </form>`,
     depois: (t) => {
       preencherCampos(t);
+      const linhaExp = (e, i) => `<div class="it-ed" data-i="${i}"><input class="entrada" data-k="cargo" value="${esc(e.cargo || "")}" maxlength="80" placeholder="Cargo"><input class="entrada" data-k="empresa" value="${esc(e.empresa || "")}" maxlength="80" placeholder="Empresa">
+        <input class="entrada" data-k="inicio" value="${esc(e.inicio || "")}" maxlength="20" placeholder="Início (ex.: 2021)"><input class="entrada" data-k="fim" value="${esc(e.fim || "")}" maxlength="20" placeholder="Fim (vazio = atual)"><button type="button" class="tirar" data-tira="exp" data-i="${i}" aria-label="Remover">${icon("close")}</button></div>`;
+      const linhaForm = (e, i) => `<div class="it-ed" data-i="${i}"><input class="entrada" data-k="curso" value="${esc(e.curso || "")}" maxlength="100" placeholder="Curso"><input class="entrada" data-k="instituicao" value="${esc(e.instituicao || "")}" maxlength="100" placeholder="Instituição">
+        <input class="entrada" data-k="fim" value="${esc(e.fim || "")}" maxlength="20" placeholder="Conclusão (ex.: 2019)" style="grid-column:1/-1"><button type="button" class="tirar" data-tira="form" data-i="${i}" aria-label="Remover">${icon("close")}</button></div>`;
+      const desenhar = () => { $("#expLista", t).innerHTML = exp.map(linhaExp).join(""); $("#formLista", t).innerHTML = form.map(linhaForm).join(""); };
+      const ler = () => { const pega = (id) => [...$(id, t).querySelectorAll(".it-ed")].map((d) => Object.fromEntries([...d.querySelectorAll("input")].map((x) => [x.dataset.k, x.value.trim()])));
+        exp = pega("#expLista"); form = pega("#formLista"); };
+      t._lerProf = () => { ler(); return { exp, form }; };
+      t._maisExp = () => { ler(); if (exp.length >= 20) return toast("Até 20 experiências"); exp.push({}); desenhar(); };
+      t._maisForm = () => { ler(); if (form.length >= 10) return toast("Até 10 formações"); form.push({}); desenhar(); };
+      t.addEventListener("click", (e) => { const b = e.target.closest("[data-tira]"); if (!b) return; ler(); (b.dataset.tira === "exp" ? exp : form).splice(+b.dataset.i, 1); desenhar(); });
+      desenhar();
+      $("#capaArq", t).addEventListener("change", async (e) => { const f = e.target.files[0]; if (!f) return; if (!f.type.startsWith("image/")) return toast("Escolha uma imagem");
+        novaCapa = await prepararFoto(f, 1280); $("#capaImg", t).innerHTML = `<img src="${URL.createObjectURL(novaCapa)}" alt="">`; });
       $("#fotoArq", t).addEventListener("change", async (e) => { const f = e.target.files[0]; if (!f) return; if (!f.type.startsWith("image/")) return toast("Escolha uma imagem");
         novaFoto = await prepararFoto(f, 512); $("#fotoAv", t).innerHTML = av({ avatar_url: URL.createObjectURL(novaFoto) }, 88); });
       t.querySelector("[name=bio]").addEventListener("input", (e) => ($("#bioN", t).textContent = `${e.target.value.length}/160`));
       t.querySelector("[name=nascimento]").addEventListener("input", (e) => ($("#nascTxt", t).textContent = dataLonga(e.target.value)));
     },
-    acoes: { salvar: async (f) => {
+    acoes: { maisExp: () => $("#tela")._maisExp(), maisForm: () => $("#tela")._maisForm(),
+      tirarCapa: (el) => { novaCapa = null; el.remove(); $("#capaImg").innerHTML = ""; },
+      salvar: async (f) => {
       const err = f.querySelector(".erro"), b = f.querySelector("button[type=submit]"); err.textContent = "";
       const usuario = f.usuario.value.trim().toLowerCase(); const whatsapp = f.whatsapp.value.replace(/\D/g, "");
       if (!f.nome.value.trim()) { err.textContent = "Digite seu nome."; return; }
       if (!/^[a-z0-9_.]{3,30}$/.test(usuario)) { err.textContent = "Usuário: use 3 a 30 letras minúsculas, números, ponto ou _."; return; }
       const zap = whatsapp && whatsapp.length <= 11 ? "55" + whatsapp : whatsapp;
       if (zap && !/^[0-9]{12,15}$/.test(zap)) { err.textContent = "WhatsApp: digite o DDD e o número."; return; }
-      if (f.nascimento.value && f.nascimento.value > hoje13) { err.textContent = "Você precisa ter pelo menos 13 anos."; return; }
+      if (f.nascimento.value && f.nascimento.value > hoje18) { err.textContent = "A Clareira é só para maiores de 18 anos."; return; }
+      const { exp: ex, form: fo } = $("#tela")._lerProf?.() || { exp, form };
+      const limpa = (l) => l.filter((x) => Object.values(x).some(Boolean));
+      const comp = f.competencias.value.split(",").map((x) => x.trim()).filter(Boolean).slice(0, 20);
       if (f.privado.checked !== !!eu.privado && !f.privado.checked && !confirm("Deixar a conta pública? Quem pediu para seguir passa a seguir você.")) return;
       b.classList.add("carregando");
       try {
         await api.atualizarPerfil({ nome: f.nome.value.trim(), usuario, bio: f.bio.value.trim(), avatar: novaFoto, localizacao: f.localizacao.value.trim(), site: f.site.value.trim(), whatsapp: zap,
           privado: f.privado.checked, nascimento: f.nascimento.value || null, genero: f.genero.value || null, cidadeId: +f.cidade_id.value || null });
+        if (api.atualizarCampos) await api.atualizarCampos({ cargo: f.cargo.value.trim() || null, empresa: f.empresa.value.trim() || null, competencias: comp, experiencia: limpa(ex), formacao: limpa(fo) });
+        if (novaCapa !== undefined && api.trocarCapa) await api.trocarCapa(novaCapa);
         toast("Perfil atualizado"); voltar("#/perfil");
       } catch (e) { err.textContent = e.message; b.classList.remove("carregando"); }
     } } };
+}
+
+// aba "Sobre": perfil profissional (estilo LinkedIn)
+function sobreHTML(p, meu) {
+  const exp = Array.isArray(p.experiencia) ? p.experiencia : [], form = Array.isArray(p.formacao) ? p.formacao : [], comp = Array.isArray(p.competencias) ? p.competencias : [];
+  const periodo = (a, b) => [a, b || "atual"].filter(Boolean).join(" – ");
+  const vazioSobre = !p.cargo && !p.empresa && !exp.length && !form.length && !comp.length;
+  if (vazioSobre) return vazio("info", meu ? "Conte sua trajetória" : "Nada por aqui ainda", meu ? "Cargo, empresa, competências, experiência e formação aparecem aqui." : "Quando preencher o perfil profissional, aparece aqui.", meu ? `<a class="btn sm" href="#/editar-perfil#profissional">Preencher</a>` : "");
+  return `<div class="sobre-pf">
+    ${p.cargo || p.empresa ? `<div class="cartao"><div class="item" translate="no"><b>${esc(p.cargo || "")}</b><small>${esc(p.empresa || "")}</small></div></div>` : ""}
+    ${comp.length ? `<div class="sec"><h2 >Competências</h2></div><div class="cartao"><div class="comp-chips" translate="no">${comp.map((c) => `<span>${esc(c)}</span>`).join("")}</div></div>` : ""}
+    ${exp.length ? `<div class="sec"><h2 >Experiência</h2></div><div class="cartao">${exp.map((e) => `<div class="item" translate="no"><b>${esc(e.cargo || "")}</b><span>${esc(e.empresa || "")}</span><small>${esc(periodo(e.inicio, e.fim))}</small></div>`).join("")}</div>` : ""}
+    ${form.length ? `<div class="sec"><h2 >Formação</h2></div><div class="cartao">${form.map((f) => `<div class="item" translate="no"><b>${esc(f.curso || "")}</b><span>${esc(f.instituicao || "")}</span>${f.fim ? `<small>${esc(f.fim)}</small>` : ""}</div>`).join("")}</div>` : ""}
+  </div>`;
+}
+// botão de pessoas ao lado de "Mensagem": pedir, cancelar, aceitar ou desfazer a conexão
+export function menuConexao(p) {
+  const n = p.nome.split(" ")[0];
+  const fz = (f, msg) => async () => { await f(); if (msg) toast(msg); render(); };
+  const itens = p.conexao === "conectados" ? [{ ic: "users", t: "Vocês estão conectados", d: "Conexão é dos dois lados", f: () => {} }, { ic: "close", t: "Desfazer conexão", d: `${n} não é avisado(a)`, f: fz(() => api.desfazerConexao(p.id), "Conexão desfeita") }]
+    : p.conexao === "enviado" ? [{ ic: "duracao", t: "Pedido enviado", d: `Aguardando ${n} aceitar`, f: () => {} }, { ic: "close", t: "Cancelar pedido", f: fz(() => api.desfazerConexao(p.id), "Pedido cancelado") }]
+    : p.conexao === "recebido" ? [{ ic: "check", t: "Aceitar conexão", d: `${n} quer se conectar com você`, f: fz(() => api.responderConexao(p.id, true), "Conexão aceita") }, { ic: "close", t: "Recusar", f: fz(() => api.responderConexao(p.id, false), "Pedido recusado") }]
+    : [{ ic: "userplus", t: "Pedir conexão", d: `Só vale quando ${n} aceitar`, f: async () => { const r = await api.pedirConexao(p.id); toast(r === "conectados" ? "Vocês agora estão conectados" : "Pedido de conexão enviado"); render(); } }];
+  folhaOpcoes(p.conexao === "conectados" ? "Conexão" : "Conexões", itens);
 }

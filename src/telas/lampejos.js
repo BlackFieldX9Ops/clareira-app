@@ -4,22 +4,29 @@ import { selo } from "../v05.js";
 import { $, $$, icon, av, esc, toast, folhaOpcoes } from "../ui.js";
 import { trocar, voltar } from "../main.js";
 import { denunciar } from "./seguranca.js";
+import { pref as prefV6, autoplayLigado } from "../prefs.js";
+import { modoSensivel, vibrar } from "../v06.js";
 
 const MAX_SEG = 60, LARG = 720, ALT = 1280, BITS = 1_500_000; // limite pensado para o plano grátis (1 GB)
 const conta = (n) => (n >= 1e6 ? (n / 1e6).toFixed(1).replace(".0", "") + " mi" : n >= 1e4 ? Math.round(n / 1e3) + " mil" : n >= 1e3 ? (n / 1e3).toFixed(1).replace(".0", "") + " mil" : String(n || 0));
-let somLigado = false, abaLp = "todos";
+let somLigado = null, abaLp = "todos"; // som: começa conforme “Reprodução e dados” (sem som por padrão)
+addEventListener("clareira-pref", () => { somLigado = null; });
 
 // ======================= FEED =======================
 export async function telaLampejos(_p, q = {}) {
   const eu = api.eu(); let lista = await api.lampejos();
+  if (somLigado === null) somLigado = !prefV6("semSom");
+  const auto = autoplayLigado();
   if (abaLp === "seguindo") lista = lista.filter((l) => l.sigo || l.autor.id === eu.id);
-  const item = (l) => `<section class="lp-item" data-lp="${l.id}" data-autor="${l.autor.id}">
-      <video src="${esc(l.midia_url)}" playsinline loop preload="metadata" ${somLigado ? "" : "muted"}></video>
+  const item = (l) => { const sens = l.sensivel && l.autor.id !== eu.id && modoSensivel() !== "mostrar", compart = l.autor.id === eu.id || l.pode_compartilhar !== false;
+    return `<section class="lp-item ${sens ? "lp-sens" : ""}" data-lp="${l.id}" data-autor="${l.autor.id}">
+      <video src="${esc(l.midia_url)}" playsinline loop preload="${prefV6("economia") ? "none" : "metadata"}" ${somLigado ? "" : "muted"}></video>
       <div class="lp-pausa">${icon("play")}</div>
+      ${sens ? `<div class="sensivel-veu" data-a="lpVerSens">${icon("eye")}<b>Conteúdo sensível</b><small>Pode ser forte para algumas pessoas.</small><span class="btn sm">Toque para ver</span></div>` : ""}
       <div class="lp-col">
-        <button data-a="lpCurtir" data-id="${l.id}" class="${l.curti ? "on" : ""}" aria-label="Curtir">${icon("heart")}<span>${conta(l.curtidas)}</span></button>
+        <button data-a="lpCurtir" data-id="${l.id}" class="${l.curti ? "on" : ""}" aria-label="Curtir">${icon("heart")}<span>${l.curtidas == null ? "Curtir" : conta(l.curtidas)}</span></button>
         <a href="#/post/${l.id}" aria-label="Comentários">${icon("comment")}<span>${conta(l.comentarios)}</span></a>
-        <button data-a="lpCompartilhar" data-id="${l.id}" aria-label="Compartilhar">${icon("enviar2")}<span>Enviar</span></button>
+        ${compart ? `<button data-a="lpCompartilhar" data-id="${l.id}" aria-label="Compartilhar">${icon("enviar2")}<span>Enviar</span></button>` : ""}
         <button data-a="lpSalvar" data-id="${l.id}" class="${l.salvei ? "on" : ""}" aria-label="Salvar">${icon("salvar")}<span>${l.salvei ? "Salvo" : "Salvar"}</span></button>
         <button data-a="lpMais" data-id="${l.id}" data-meu="${l.autor.id === eu.id ? 1 : ""}" aria-label="Mais opções">${icon("more")}</button>
       </div>
@@ -30,7 +37,7 @@ export async function telaLampejos(_p, q = {}) {
         <small>${icon("eye")}${conta(l.vistas)} ${l.vistas === 1 ? "visualização" : "visualizações"}${l.oculto ? " · oculto pela moderação" : ""}</small>
       </div>
       <div class="lp-barra"><i></i></div>
-    </section>`;
+    </section>`; };
   const html = `<div class="lp" id="lp">
     <header class="lp-topo"><a class="ibtn liso" href="#/inicio" data-voltar aria-label="Voltar">${icon("back")}</a>
       <h1>Lampejos</h1>
@@ -44,15 +51,22 @@ export async function telaLampejos(_p, q = {}) {
   const ligar = (sec) => {
     obs.observe(sec); const v = $("video", sec), barra = $(".lp-barra i", sec);
     v.addEventListener("timeupdate", () => { if (v.duration) barra.style.width = (100 * v.currentTime / v.duration) + "%"; });
-    v.addEventListener("click", () => { if (v.paused) { v.play().catch(() => {}); sec.classList.remove("pausado"); } else { v.pause(); sec.classList.add("pausado"); } });
+    // toque: pausa/continua · segurar: liga/desliga o som · toque duplo: curtir (em v06.js)
+    let segurar = null, segurou = false, tq = null;
+    v.addEventListener("pointerdown", () => { segurou = false; clearTimeout(segurar); segurar = setTimeout(() => { segurou = true; alternarSom(); vibrar(); }, 480); });
+    for (const ev of ["pointerup", "pointercancel", "pointerleave"]) v.addEventListener(ev, () => clearTimeout(segurar));
+    v.addEventListener("click", () => { if (segurou) { segurou = false; return; } clearTimeout(tq);
+      tq = setTimeout(() => { if (Date.now() - (sec._duplo || 0) < 450) return; if (v.paused) { v.play().catch(() => {}); sec.classList.remove("pausado"); } else { v.pause(); sec.classList.add("pausado"); } }, 300); });
   };
+  const alternarSom = () => { somLigado = !somLigado; $$("#lp video").forEach((v) => (v.muted = !somLigado)); const b = $('[data-a="lpSom"]'); if (b) { b.innerHTML = icon(somLigado ? "som" : "mudo"); b.setAttribute("aria-label", somLigado ? "Tirar o som" : "Ligar o som"); } toast(somLigado ? "Som ligado" : "Sem som"); };
   return { semBarra: true, html,
     depois: (t) => {
       document.body.classList.add("modo-story");
       obs = new IntersectionObserver((es) => es.forEach((e) => {
         const sec = e.target, v = $("video", sec), id = sec.dataset.lp; if (!v) return;
         if (e.isIntersecting && e.intersectionRatio > 0.6) {
-          v.muted = !somLigado; v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); sec.classList.remove("pausado");
+          v.muted = !somLigado;
+          if (auto && !sec.matches(".lp-sens:not(.aberto)")) { v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); sec.classList.remove("pausado"); } else sec.classList.add("pausado"); // sem autoplay / economia de dados: toque para tocar
           history.replaceState(history.state, "", `#/lampejos?id=${id}`); // voltar de um comentário cai no mesmo vídeo
           clearTimeout(vistoT); vistoT = setTimeout(() => { if (!vistos.has(id)) { vistos.add(id); api.verLampejo(id).catch(() => {}); } }, 1500);
           const prox = sec.nextElementSibling; if (prox) $("video", prox)?.setAttribute("preload", "auto");
@@ -71,11 +85,12 @@ export async function telaLampejos(_p, q = {}) {
     },
     acoes: {
       lpAba: (el) => { abaLp = el.dataset.k; trocar("#/lampejos"); },
-      lpSom: (el) => { somLigado = !somLigado; $$("#lp video").forEach((v) => (v.muted = !somLigado)); el.innerHTML = icon(somLigado ? "som" : "mudo"); toast(somLigado ? "Som ligado" : "Sem som"); },
+      lpSom: () => alternarSom(),
+      lpVerSens: (el) => { const sec = el.closest(".lp-item"); sec.classList.add("aberto"); el.remove(); const v = $("video", sec); v.play().catch(() => {}); sec.classList.remove("pausado"); },
       lpLeg: (el) => el.classList.toggle("aberta"),
       lpCurtir: async (el) => {
         const on = !el.classList.contains("on"); el.classList.toggle("on", on); const s = $("span", el); const l = lista.find((x) => x.id === el.dataset.id);
-        if (l) { l.curtidas += on ? 1 : -1; l.curti = on; s.textContent = conta(l.curtidas); }
+        if (l) { l.curti = on; if (l.curtidas != null) { l.curtidas += on ? 1 : -1; s.textContent = conta(l.curtidas); } }
         try { await api.curtir(el.dataset.id, on); } catch (e) { el.classList.toggle("on", !on); throw e; }
       },
       lpSalvar: async (el) => { const on = !el.classList.contains("on"); el.classList.toggle("on", on); $("span", el).textContent = on ? "Salvo" : "Salvar"; await api.salvarPost(el.dataset.id, on); toast(on ? "Salvo" : "Tirado dos salvos"); },
@@ -87,6 +102,9 @@ export async function telaLampejos(_p, q = {}) {
       },
       lpMais: (el) => {
         const id = el.dataset.id, itens = [];
+        const l = lista.find((x) => x.id === id);
+        if (el.dataset.meu) itens.push({ ic: "comment", t: l?.comentarios_off ? "Ativar comentários" : "Desativar comentários", f: async () => { const off = !l?.comentarios_off; await api.alternarComentarios(id, off); if (l) l.comentarios_off = off; toast(off ? "Comentários desativados" : "Comentários ativados"); } },
+          { ic: "edit", t: "Editar legenda", f: () => (location.hash = `#/editar-legenda/${id}`) });
         if (el.dataset.meu || api.eu()?.moderador) itens.push({ ic: "trash", t: "Apagar Lampejo", d: "Não dá para desfazer", f: async () => { if (!confirm("Apagar este Lampejo?")) return; await api.apagarPost(id); toast("Lampejo apagado"); $(`[data-lp="${id}"]`)?.remove(); } });
         if (!el.dataset.meu) itens.push({ ic: "flag", t: "Denunciar", d: "A moderação vai analisar", f: () => denunciar("post", id) });
         itens.push({ ic: "comment", t: "Ver comentários", f: () => (location.hash = `#/post/${id}`) });
@@ -129,10 +147,14 @@ export async function reprocessar(blob, { vel = 1, filtro = "none", maxSeg = MAX
 }
 
 export function telaGravar() {
+  const HD = !!prefV6("hd"), CW = HD ? 1080 : LARG, CH = HD ? 1920 : ALT, CBITS = HD ? 4_000_000 : BITS; // 1080p nos Ajustes da câmera
+  let zoom = 1, zoomHw = null;
   let vStream = null, aStream = null, ac = null, rec = null, raf = 0, gravando = false, t0 = 0, tick = 0, musica = null, musicaNome = "", torch = false;
   const video = document.createElement("video"); video.playsInline = true; video.muted = true;
   const html = `<div class="cam" id="cam">
-    <canvas id="camTela" width="${LARG}" height="${ALT}"></canvas>
+    <canvas id="camTela" width="${CW}" height="${CH}"></canvas>
+    ${prefV6("grade") ? `<div class="cam-grade" aria-hidden="true"></div>` : ""}
+    <div class="cam-zoom" id="camZoom" hidden></div>
     <div class="cam-aviso" id="camAviso" hidden></div>
     <div class="cam-contagem" id="camConta" hidden></div>
     <header class="cam-topo">
@@ -163,19 +185,20 @@ export function telaGravar() {
     $("#camDur span").textContent = `${DURACOES[pref.dur]} s`; $("#camVel span").textContent = `${String(VELOCIDADES[pref.vel]).replace(".", ",")}x`;
     $("#camTimer span").textContent = TIMERS[pref.timer] ? `${TIMERS[pref.timer]} s` : "Temporizador"; $("#camEfeito span").textContent = EFEITOS[pref.efeito][0];
     $("#camMic").classList.toggle("off", !pref.mic); $("#camMic span").textContent = pref.mic ? "Áudio" : "Sem áudio";
-    $("#camTela").classList.toggle("espelho", pref.frente);
+    $("#camTela").classList.toggle("espelho", pref.frente && prefV6("espelhar") !== false);
   };
   const aviso = (t) => { const a = $("#camAviso"); if (!a) return; a.hidden = !t; a.innerHTML = t || ""; };
   async function abrirCamera() {
     vStream?.getTracks().forEach((t) => t.stop()); torch = false;
     try {
-      vStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: pref.frente ? "user" : "environment", width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } }, audio: false });
+      vStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: pref.frente ? "user" : "environment", width: { ideal: HD ? 1920 : 1280 }, height: { ideal: HD ? 1080 : 720 }, frameRate: { ideal: 30 } }, audio: false });
       video.srcObject = vStream; await video.play(); aviso("");
-      const caps = vStream.getVideoTracks()[0].getCapabilities?.() || {}; $("#camFlash").disabled = !caps.torch; $("#camFlash").innerHTML = icon("flashoff");
+      const caps = vStream.getVideoTracks()[0].getCapabilities?.() || {}; $("#camFlash").disabled = !caps.torch; zoomHw = caps.zoom || null; zoom = 1; $("#camFlash").innerHTML = icon("flashoff");
     } catch (e) { aviso(`${icon("camera")}<b>Câmera indisponível</b><span>${e.name === "NotAllowedError" ? "Permita o uso da câmera nas configurações do navegador ou do celular." : "Não encontramos uma câmera."} Você ainda pode escolher um vídeo da galeria.</span>`); }
   }
-  const desenhar = () => { const c = $("#camTela"); if (!c) return; const ctx = c.getContext("2d"); ctx.fillStyle = "#000"; ctx.fillRect(0, 0, LARG, ALT);
-    if (video.readyState >= 2) { ctx.filter = EFEITOS[pref.efeito][1]; desenharCobrindo(ctx, video, video.videoWidth, video.videoHeight, LARG, ALT); ctx.filter = "none"; }
+  const desenhar = () => { const c = $("#camTela"); if (!c) return; const ctx = c.getContext("2d"); ctx.fillStyle = "#000"; ctx.fillRect(0, 0, CW, CH);
+    if (video.readyState >= 2) { ctx.filter = EFEITOS[pref.efeito][1]; const z = zoomHw ? 1 : zoom; // zoom digital quando a câmera não tem zoom próprio
+      ctx.save(); ctx.translate(CW / 2, CH / 2); ctx.scale(z, z); ctx.translate(-CW / 2, -CH / 2); desenharCobrindo(ctx, video, video.videoWidth, video.videoHeight, CW, CH); ctx.restore(); ctx.filter = "none"; }
     raf = requestAnimationFrame(desenhar); };
   async function comecar() {
     if (!vStream) return toast("Abra a câmera ou escolha um vídeo da galeria.");
@@ -186,7 +209,7 @@ export function telaGravar() {
     if (musica) { const el = new Audio(musica); el.loop = true; const src = ac.createMediaElementSource(el); src.connect(dst); src.connect(ac.destination); el.play().catch(() => {}); musica._el = el; }
     const stream = new MediaStream([...$("#camTela").captureStream(30).getVideoTracks(), ...dst.stream.getAudioTracks()]);
     const tipo = tipoGravacao(); const partes = [];
-    rec = new MediaRecorder(stream, { mimeType: tipo || undefined, videoBitsPerSecond: BITS, audioBitsPerSecond: 96000 });
+    rec = new MediaRecorder(stream, { mimeType: tipo || undefined, videoBitsPerSecond: CBITS, audioBitsPerSecond: 96000 });
     rec.ondataavailable = (e) => e.data.size && partes.push(e.data);
     rec.onstop = async () => {
       const seg = (Date.now() - t0) / 1000; musica?._el?.pause(); ac?.close().catch(() => {}); ac = null;
@@ -204,6 +227,17 @@ export function telaGravar() {
   return { semBarra: true, html,
     depois: () => {
       document.body.classList.add("modo-story"); rotulos(); abrirCamera(); desenhar();
+      // pinça = zoom · toque duplo = virar a câmera
+      const tela = $("#camTela"), dedos = new Map(); let dist0 = 0, zoom0 = 1, ultToque = 0;
+      const mostrarZoom = () => { const z = $("#camZoom"); if (!z) return; z.textContent = `${zoom.toFixed(1).replace(".", ",")}x`; z.hidden = false; clearTimeout(z._t); z._t = setTimeout(() => (z.hidden = true), 900); };
+      const aplicarZoom = (z) => { const max = zoomHw ? zoomHw.max : 5, min = zoomHw ? Math.max(1, zoomHw.min) : 1; zoom = Math.min(max, Math.max(min, z)); mostrarZoom();
+        if (zoomHw) vStream?.getVideoTracks()[0]?.applyConstraints({ advanced: [{ zoom }] }).catch(() => { zoomHw = null; }); };
+      tela.style.touchAction = "none";
+      tela.addEventListener("pointerdown", (e) => { dedos.set(e.pointerId, e); if (dedos.size === 2) { const [a, b] = [...dedos.values()]; dist0 = Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY); zoom0 = zoom; } });
+      tela.addEventListener("pointermove", (e) => { if (!dedos.has(e.pointerId)) return; dedos.set(e.pointerId, e); if (dedos.size === 2 && dist0) { const [a, b] = [...dedos.values()]; aplicarZoom(zoom0 * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / dist0); } });
+      const solta = (e) => { const eraPinca = dedos.size > 1; dedos.delete(e.pointerId); if (dedos.size < 2) dist0 = 0;
+        if (e.type === "pointerup" && !eraPinca && !dedos.size) { const ag = Date.now(); if (ag - ultToque < 320) { ultToque = 0; if (!gravando) { pref.frente = !pref.frente; rotulos(); abrirCamera(); } } else ultToque = ag; } };
+      for (const ev of ["pointerup", "pointercancel"]) tela.addEventListener(ev, solta);
       $("#camMusicaArq").addEventListener("change", (e) => { const f = e.target.files[0]; if (!f) return; musica = URL.createObjectURL(f); musicaNome = f.name.replace(/\.[^.]+$/, ""); $("#camMusica span").textContent = "♪ " + musicaNome.slice(0, 22); toast("Áudio adicionado: toca enquanto você grava"); });
       $("#camGaleria").addEventListener("change", async (e) => {
         const f = e.target.files[0]; e.target.value = ""; if (!f) return;
@@ -243,17 +277,21 @@ export function telaLampejoNovo() {
       <header class="cam-topo"><a class="ibtn liso" href="#/gravar" data-voltar aria-label="Voltar para a câmera">${icon("back")}</a><span class="cresce"></span><span class="cam-tempo">${String(r.duracao).replace(".", ",")} s · ${(r.blob.size / 1048576).toFixed(1).replace(".", ",")} MB</span></header>
       <footer class="rev-baixo">
         <textarea id="revLeg" maxlength="${clarao ? 200 : 2200}" rows="2" placeholder="${clarao ? "Escreva algo no seu Clarão…" : "Escreva uma legenda… #hashtags"}"></textarea>
+        ${clarao ? `<div class="rev-opc">${[["todos", "Todos", "users"], ["melhores", "Melhores amigos", "star"]].map(([k, t, ic]) => `<button type="button" class="chip ${k === "todos" ? "on" : ""}" data-a="revPublico" data-k="${k}">${icon(ic)}${t}</button>`).join("")}<a class="link-azul sm" href="#/melhores-amigos?de=clarao">Editar lista</a></div>`
+          : `<div class="rev-opc"><button type="button" class="chip" data-a="revOpc" data-k="sensivel" aria-pressed="false">${icon("eye")}Conteúdo sensível</button><button type="button" class="chip" data-a="revOpc" data-k="coff" aria-pressed="false">${icon("comment")}Desativar comentários</button></div>`}
         <div class="rev-botoes"><a class="btn suave" href="#/gravar" data-voltar>Regravar</a>
           <button class="btn" data-a="revPublicar" id="revPublicar">${icon("send")}${clarao ? "Publicar Clarão" : "Publicar Lampejo"}</button></div>
         <div class="prog" id="revProg" hidden><i></i></div>
       </footer></div>`,
     depois: () => { document.body.classList.add("modo-story"); return () => { $("#revVideo")?.pause(); document.body.classList.remove("modo-story"); }; },
     acoes: {
+      revPublico: (el) => { r.publico = el.dataset.k; $$("[data-a=revPublico]").forEach((b) => b.classList.toggle("on", b === el)); },
+      revOpc: (el) => { const on = !el.classList.contains("on"); el.classList.toggle("on", on); el.setAttribute("aria-pressed", on); r[el.dataset.k] = on; },
       revPublicar: async (el) => {
         el.classList.add("carregando"); el.disabled = true; $("#revProg").hidden = false; const legenda = $("#revLeg").value.trim();
         try {
-          if (clarao) { await api.criarClarao({ blob: r.blob, tipo: "video", legenda: legenda.slice(0, 200) }); toast("Clarão publicado! Some em 24 horas."); rascunho = null; trocar("#/inicio"); }
-          else { const id = await api.criarPost({ tipo: "video", blob: r.blob, legenda, lampejo: true, duracao: r.duracao }); toast("Lampejo publicado!"); rascunho = null; trocar(`#/lampejos?id=${id}`); }
+          if (clarao) { await api.criarClarao({ blob: r.blob, tipo: "video", legenda: legenda.slice(0, 200), publico: r.publico === "melhores" ? "melhores" : "todos" }); toast(r.publico === "melhores" ? "Clarão publicado para os melhores amigos ⭐" : "Clarão publicado! Some em 24 horas."); rascunho = null; trocar("#/inicio"); }
+          else { const id = await api.criarPost({ tipo: "video", blob: r.blob, legenda, lampejo: true, duracao: r.duracao, sensivel: !!r.sensivel, comentariosOff: !!r.coff }); toast("Lampejo publicado!"); rascunho = null; trocar(`#/lampejos?id=${id}`); }
         } catch (e) { el.classList.remove("carregando"); el.disabled = false; $("#revProg").hidden = true; toast(e.message || "Não foi possível publicar"); }
       },
     } };

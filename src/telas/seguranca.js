@@ -40,11 +40,14 @@ export async function telaDenunciar({ tipo, id }) {
 export function menuPerfil(p) {
   const un = p.usuario ? `@${p.usuario}` : p.nome;
   folhaOpcoes(p.nome, [
+    { ic: "link", t: "Compartilhar perfil", d: "Link e QR code", f: () => (location.hash = `#/qr/${p.usuario}`) },
+    ...(api.definirMelhorAmigo && !p.bloqueei ? [p.melhorAmigo ? { ic: "star", t: "Tirar dos melhores amigos", d: "Ninguém é avisado", f: async () => { await api.definirMelhorAmigo(p.id, false); toast("Tirado(a) dos melhores amigos"); render(); } }
+      : { ic: "star", t: "Adicionar aos melhores amigos", d: "Vê seus Clarões só para melhores amigos · ninguém é avisado", f: async () => { await api.definirMelhorAmigo(p.id, true); toast("Adicionado(a) aos melhores amigos ⭐"); render(); } }] : []),
     p.silenciei ? { ic: "mute", t: "Tirar do silêncio", d: `Os posts de ${un} voltam ao seu Início`, f: async () => { await api.dessilenciar(p.id); toast("Silêncio desfeito"); render(); } }
-      : { ic: "mute", t: "Silenciar", d: "Some do seu Início, sem a pessoa saber", f: async () => { await api.silenciar(p.id); toast(`${un} silenciado(a)`); render(); } },
+      : { ic: "mute", t: "Silenciar", d: "Some do Início, Lampejos e Clarões · a pessoa não é avisada", f: async () => { await api.silenciar(p.id); toast(`${un} silenciado(a)`); render(); } },
     p.bloqueei ? { ic: "ban", t: "Desbloquear", d: "A pessoa volta a ver seu perfil", f: async () => { await api.desbloquear(p.id); toast("Desbloqueado(a)"); render(); } }
-      : { ic: "ban", t: "Bloquear", d: "Não vê seu perfil nem posts e não manda mensagem", f: async () => { if (!confirm(`Bloquear ${un}? Vocês deixam de se seguir.`)) return; await api.bloquear(p.id); toast(`${un} bloqueado(a)`); render(); } },
-    { ic: "flag", t: "Denunciar perfil", d: "A moderação vai analisar", f: () => denunciar("perfil", p.id) },
+      : { ic: "ban", t: "Bloquear", d: "Vocês deixam de se ver e não trocam mensagens", f: async () => { if (!confirm(`Bloquear ${un}? Vocês deixam de se ver, de se seguir e de trocar mensagens.`)) return; await api.bloquear(p.id); toast(`${un} bloqueado(a)`); render(); } },
+    { ic: "flag", t: "Denunciar", d: "Anônimo · a pessoa não sabe quem denunciou", f: () => denunciar("perfil", p.id) },
     ...(api.eu()?.moderador ? [p.verificado ? { ic: "shield", t: "Tirar selo de verificado", d: "Moderação", f: async () => { if (!confirm(`Tirar o selo de ${un}?`)) return; await api.definirVerificado(p.id, false); toast("Selo tirado"); render(); } }
       : { ic: "check", t: "Dar selo de verificado", d: "Moderação · confirme antes que é a pessoa de verdade", f: async () => { if (!confirm(`Dar o selo de verificado para ${un}?`)) return; await api.definirVerificado(p.id, true); toast("Selo de verificado dado"); render(); } }] : []),
   ]);
