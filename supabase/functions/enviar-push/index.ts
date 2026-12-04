@@ -56,12 +56,13 @@ Deno.serve(async (req) => {
 
   if (w.table === "notificacoes") {
     if (!(await querAviso(r.usuario_id, GRUPO[r.tipo] ?? null))) return json({ ignorado: "preferência" });
-    const [{ data: ator }, enc, gr] = await Promise.all([
+    const [{ data: ator }, enc, gr, rea] = await Promise.all([
       sb.from("perfis").select("nome").eq("id", r.ator).maybeSingle(),
       r.encontro_id ? sb.from("encontros").select("titulo").eq("id", r.encontro_id).maybeSingle() : Promise.resolve({ data: null }),
       r.grupo_id ? sb.from("grupos").select("nome").eq("id", r.grupo_id).maybeSingle() : Promise.resolve({ data: null }),
+      r.tipo === "reacao_clarao" && r.clarao_id ? sb.from("clarao_reacoes").select("emoji").eq("clarao_id", r.clarao_id).eq("usuario_id", r.ator).maybeSingle() : Promise.resolve({ data: null }),
     ]);
-    return json(await mandar([r.usuario_id], textoNotificacao(r, ator?.nome ?? "Alguém", { encontro: (enc as any).data?.titulo, grupo: (gr as any).data?.nome })));
+    return json(await mandar([r.usuario_id], textoNotificacao(r, ator?.nome ?? "Alguém", { encontro: (enc as any).data?.titulo, grupo: (gr as any).data?.nome, emoji: (rea as any).data?.emoji })));
   }
 
   if (w.table === "mensagens") {
