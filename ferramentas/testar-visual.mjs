@@ -12,7 +12,7 @@ const chrome = await abrirChrome();
 try {
   const A = await chrome.novaAba("A"); await A.tema("light");
   const tSplash = Date.now(); await A.ir(URL0, 400);
-  ok("abertura fica visível pelo menos 2 s", Date.now() - tSplash >= 2000);
+  ok("abertura sem espera fixa (v0.6.1): some em menos de 2 s", (await A.esperar("!document.getElementById('splash')", 2000)) && Date.now() - tSplash < 2000);
   ok("abertura já saiu depois do fade", await A.ev("!document.getElementById('splash')"));
   const real = await A.ev("(async()=>{for(const s of document.querySelectorAll('script[src]')){const t=await (await fetch(s.src)).text();if(/https:\\/\\/[a-z0-9]+\\.supabase\\.co/.test(t))return true}return false})()");
   if (real) { console.error("PARADO: este build aponta para um Supabase de verdade."); chrome.fechar(); process.exit(3); }
