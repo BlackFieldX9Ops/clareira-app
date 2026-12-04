@@ -53,7 +53,17 @@ export async function telaPerfil({ u } = {}, q = {}) {
   const botaoSeguir = p.sigo ? `<button class="btn suave" data-a="seguir" data-on="1">Seguindo${icon("chevdown")}</button>`
     : p.pedidoEnviado ? `<button class="btn suave" data-a="cancelarPedido">Solicitado</button>`
     : `<button class="btn" data-a="seguir">${p.meSegue ? "Seguir de volta" : "Seguir"}</button>`;
-  const html = `<header class="topo topo-perfil">
+  const conteudoAba = (aba, itens) => `${p.bloqueei ? vazio("ban", "Você bloqueou esta pessoa", "Ela não vê seu perfil nem seus posts e não consegue te mandar mensagem. Ela não é avisada.")
+      : !p.podeVer ? `<div class="vazio privada">${icon("lock")}<b>Esta conta é privada</b><p>Siga para ver as fotos, vídeos e Lampejos de ${esc(p.nome.split(" ")[0])}.</p></div>`
+      : aba === "sobre" ? sobreHTML(p, meu)
+      : itens.length ? `<div class="grade ${aba === "lampejos" ? "alta" : ""}">${itens.map(celula).join("")}</div>`
+      : vazio(ABAS.find(([k]) => k === aba)?.[1] || "salvar", ...{
+        posts: [meu ? "Seu primeiro post" : "Nenhum post ainda", meu ? "Toque no + para postar uma foto, vídeo ou áudio." : "Quando postar, aparece aqui."],
+        lampejos: ["Nenhum Lampejo", meu ? "Grave um vídeo curto de até 60 segundos." : "Os vídeos curtos aparecem aqui."],
+        repostados: ["Nada repostado", meu ? "Toque em repostar num post para guardar aqui e mostrar a quem te segue." : "Os posts que repostar aparecem aqui."],
+        marcados: ["Nenhuma marcação", meu ? "Quando marcarem você numa foto, ela aparece aqui." : "Fotos em que marcaram esta pessoa aparecem aqui."],
+        salvos: ["Nada salvo ainda", "Toque no marcador de um post para guardar aqui. Só você vê."] }[aba])}`;
+  const cab = `<header class="topo topo-perfil">
       ${meu ? `<button class="ibtn liso" data-a="criar" aria-label="Criar">${icon("plus")}</button>` : `<a class="ibtn liso" href="#/inicio" data-voltar aria-label="Voltar">${icon("back")}</a>`}
       <button class="perfil-nome" data-a="${meu ? "menuConta" : "nada"}">${p.privado ? icon("lock") : ""}<b>${esc(p.usuario)}</b>${meu ? icon("chevdown") : ""}</button>
       <span class="cresce"></span>
@@ -85,20 +95,25 @@ export async function telaPerfil({ u } = {}, q = {}) {
     </section>
     ${verSugestoes && sugVis.length ? `<div class="sec sec-linha"><h2>Encontrar pessoas</h2><a href="#/buscar">Ver tudo</a></div><div class="sugs">${sugVis.map(cartaoSug).join("")}</div>` : ""}
     ${pode && (destaques.length || meu) ? `<div class="destaques">${meu ? `<button class="dq" data-a="novoDestaque"><span class="dq-c novo">${icon("plus")}</span><small>Novo</small></button>` : ""}
-      ${destaques.map((d) => `<a class="dq" href="#/destaque/${d.id}?u=${p.id}"><span class="dq-c">${d.itens[0].midia_tipo === "foto" ? `<img src="${esc(d.itens[0].midia_url)}" alt="">` : d.itens[0].midia_tipo === "video" ? `<video src="${esc(d.itens[0].midia_url)}#t=0.3" muted playsinline preload="metadata"></video>` : icon("mic")}</span><small>${esc(d.titulo)}</small></a>`).join("")}</div>` : ""}
-    ${pode ? `<div class="abas-pf" role="tablist">${(meu ? [...ABAS, ["salvos", "salvar", "Salvos"]] : ABAS).map(([k, ic, l]) => `<a role="tab" class="${aba === k ? "on" : ""}" href="#/perfil/${un}?aba=${k}" data-trocar aria-label="${l}" aria-selected="${aba === k}">${icon(ic)}</a>`).join("")}</div>` : ""}
-    ${p.bloqueei ? vazio("ban", "Você bloqueou esta pessoa", "Ela não vê seu perfil nem seus posts e não consegue te mandar mensagem. Ela não é avisada.")
-      : !p.podeVer ? `<div class="vazio privada">${icon("lock")}<b>Esta conta é privada</b><p>Siga para ver as fotos, vídeos e Lampejos de ${esc(p.nome.split(" ")[0])}.</p></div>`
-      : aba === "sobre" ? sobreHTML(p, meu)
-      : itens.length ? `<div class="grade ${aba === "lampejos" ? "alta" : ""}">${itens.map(celula).join("")}</div>`
-      : vazio(ABAS.find(([k]) => k === aba)?.[1] || "salvar", ...{
-        posts: [meu ? "Seu primeiro post" : "Nenhum post ainda", meu ? "Toque no + para postar uma foto, vídeo ou áudio." : "Quando postar, aparece aqui."],
-        lampejos: ["Nenhum Lampejo", meu ? "Grave um vídeo curto de até 60 segundos." : "Os vídeos curtos aparecem aqui."],
-        repostados: ["Nada repostado", meu ? "Toque em repostar num post para guardar aqui e mostrar a quem te segue." : "Os posts que repostar aparecem aqui."],
-        marcados: ["Nenhuma marcação", meu ? "Quando marcarem você numa foto, ela aparece aqui." : "Fotos em que marcaram esta pessoa aparecem aqui."],
-        salvos: ["Nada salvo ainda", "Toque no marcador de um post para guardar aqui. Só você vê."] }[aba])}`;
+      ${destaques.map((d) => `<a class="dq" href="#/destaque/${d.id}?u=${p.id}"><span class="dq-c">${d.itens[0].midia_tipo === "foto" ? `<img src="${esc(d.itens[0].midia_url)}" alt="">` : d.itens[0].midia_tipo === "video" ? `<video src="${esc(d.itens[0].midia_url)}#t=0.3" muted playsinline preload="metadata"></video>` : icon("mic")}</span><small>${esc(d.titulo)}</small></a>`).join("")}</div>` : ""}`;
+  const abasHTML = pode ? `<div class="abas-pf" role="tablist">${(meu ? [...ABAS, ["salvos", "salvar", "Salvos"]] : ABAS).map(([k, ic, l]) => `<a role="tab" class="${aba === k ? "on" : ""}" href="#/perfil/${un}?aba=${k}" data-a="abaPerfil" data-k="${k}" aria-label="${l}" aria-selected="${aba === k}">${icon(ic)}</a>`).join("")}</div>` : "";
+  const html = cab + abasHTML + `<div id="pfConteudo">${conteudoAba(aba, itens)}</div>`;
+  // abas: só a área abaixo da fileira muda (o topo continua o mesmo, com a mesma rolagem)
+  let conteudoAtual = conteudoAba(aba, itens), abaAtual = aba, fichaAba = 0;
+  const trocarAba = async (el) => {
+    const k = el.dataset.k; if (!k || k === abaAtual) return; const ficha = ++fichaAba; abaAtual = k;
+    $$(".abas-pf a").forEach((a) => { const on = a.dataset.k === k; a.classList.toggle("on", on); a.setAttribute("aria-selected", on); });
+    history.replaceState(history.state, "", `${location.hash.split("?")[0]}?aba=${k}`);   // lembra a aba sem refazer a tela
+    let novos = []; try { novos = await itensDaAba(p, k); } catch (e) { toast(e.message || "Não deu para carregar"); }
+    if (ficha !== fichaAba) return;                                      // tocou em outra aba no meio do caminho
+    const box = $("#pfConteudo"); if (!box) return; conteudoAtual = conteudoAba(k, novos); box.innerHTML = conteudoAtual;
+  };
   return { nav: meu ? "perfil" : "", html, manterRolagem: !!q.aba,
+    // volta de outra tela: se o topo não mudou, só atualiza a área das abas
+    reidratar: (nova, tela) => { if (nova.assinatura !== cab) return false; if (nova.conteudo !== conteudoAtual) { const box = $("#pfConteudo", tela); if (box) { box.innerHTML = nova.conteudo; conteudoAtual = nova.conteudo; } } return true; },
+    assinatura: cab, conteudo: conteudoAba(aba, itens),
     acoes: {
+      abaPerfil: trocarAba,
       seguir: async (el) => {
         if (el.dataset.on) { folhaOpcoes(p.nome, [{ ic: "close", t: "Deixar de seguir", f: async () => { await api.deixarDeSeguir(p.id); render(); } }, { ic: "mute", t: p.silenciei ? "Voltar a mostrar no Início" : "Silenciar", d: "Ela não fica sabendo", f: async () => { if (p.silenciei) await api.dessilenciar(p.id); else await api.silenciar(p.id); render(); } }]); return; }
         el.classList.add("carregando"); const r = await api.seguir(p.id); if (r === "pedido") toast("Pedido enviado. Quando aceitar, você passa a ver os posts."); render();

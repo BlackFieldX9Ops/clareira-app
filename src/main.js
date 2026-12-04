@@ -94,6 +94,19 @@ export async function recalcularGate() {
   return estado.gate;
 }
 
+// ---------- telas guardadas: o perfil volta do jeito que estava (aba, rolagem, conteúdo) ----------
+// Quando você sai do perfil para outra tela, a tela fica guardada (os mesmos elementos, sem refazer). Ao VOLTAR, ela reaparece na hora
+// e é atualizada em segundo plano; só muda o que de fato mudou. Nunca é usada quando se abre a tela "do zero".
+const ehCacheavel = (h) => /^#\/perfil(\/[^/?]+)?$/.test(h.split("?")[0]);
+const vistas = new Map(); let vistaAtual = null; let ehVolta = false; const VISTA_MAX = 4, VISTA_TTL = 10 * 60e3;
+export function limparVistas() { vistas.clear(); vistaAtual = null; }
+function guardarVista(tela) {
+  if (!vistaAtual) return; const v = vistaAtual; vistaAtual = null;
+  const fr = document.createDocumentFragment(); const rolagem = window.scrollY; fr.append(...tela.childNodes);
+  vistas.delete(v.chave); vistas.set(v.chave, { ...v, nos: fr, rolagem, t: Date.now() });
+  while (vistas.size > VISTA_MAX) vistas.delete(vistas.keys().next().value);
+}
+
 export async function render() {
   const v = ++versao;
   if (limparTela) { try { limparTela(); } catch { /* nada */ } limparTela = null; }
@@ -110,11 +123,18 @@ export async function render() {
     if (estado.gate.excluindo) { trocar("#/exclusao"); return; }
     if (estado.gate.dados) { trocar("#/confirmar-dados"); return; }
   }
-  const tela = $("#tela"); const t = setTimeout(() => { if (v === versao) tela.innerHTML = carregando(); }, modoAj ? 1e9 : 180);
+  const tela = $("#tela");
+  const hash0 = location.hash || "#/inicio"; const chave = ehCacheavel(hash0) ? hash0.split("?")[0] : null;
+  const volta = ehVolta; ehVolta = false; if (cam0 === "idioma") vistas.clear();
+  const guardada = volta && chave ? vistas.get(chave) : null;
+  if (guardada && Date.now() - guardada.t < VISTA_TTL) { await restaurarVista(v, m, tela, chave, guardada); return; }
+  if (guardada) vistas.delete(chave);
+  // com uma tela guardável na frente (o perfil), ela fica até a nova estar pronta: sem piscar e sem roda girando por cima
+  const t = setTimeout(() => { if (v === versao && !vistaAtual) tela.innerHTML = carregando(); }, modoAj ? 1e9 : 180);
   let res;
   try { res = await m.fn(m.params, m.q); } catch (e) {
     if (!m.opt.publica && !(await api.sessao().catch(() => null))) { clearTimeout(t); aoSair(); trocar("#/boas-vindas"); return; } // sessão expirou
-    console.error(e); res = { html: `<div class="vazio">${icon("shield")}<b>Não deu para abrir esta tela</b><p>${esc(e.message)}</p><a class="btn sm" href="#/inicio">Voltar ao início</a></div>` }; }
+    console.error(e); res = { erro: true, html: `<div class="vazio">${icon("shield")}<b>Não deu para abrir esta tela</b><p>${esc(e.message)}</p><a class="btn sm" href="#/inicio">Voltar ao início</a></div>` }; }
   clearTimeout(t);
   if (v !== versao) return;            // outra navegação começou
   if (res.redirecionar) { trocar(res.redirecionar); return; }
@@ -123,10 +143,30 @@ export async function render() {
   tela.className = semBarra ? "sem-barra" : "";
   $("#barra").classList.toggle("oculta", semBarra);
   $$("#barra [data-nav]").forEach((a) => a.classList.toggle("on", a.dataset.nav === res.nav));
+  const mesma = !!vistaAtual && vistaAtual.chave === chave;   // a mesma tela se atualizando (ex.: depois de seguir): mantém a rolagem
+  if (mesma) vistaAtual = null; else guardarVista(tela);
+  const y = window.scrollY;
   tela.innerHTML = res.html;
-  if (!res.manterRolagem) window.scrollTo(0, 0);
+  if (mesma) window.scrollTo(0, y); else if (!res.manterRolagem) window.scrollTo(0, 0);
+  vistaAtual = chave && !res.erro ? { chave, res, cls: tela.className, nav: res.nav, semBarra } : null;
   if (res.depois) limparTela = res.depois(tela) || null;
   atualizarBadges();
+}
+
+async function restaurarVista(v, m, tela, chave, c) {
+  vistas.delete(chave); guardarVista(tela);
+  tela.className = c.cls; $("#barra").classList.toggle("oculta", c.semBarra);
+  $$("#barra [data-nav]").forEach((a) => a.classList.toggle("on", a.dataset.nav === c.nav));
+  tela.replaceChildren(c.nos); acoesTela = c.res.acoes || {}; vistaAtual = { chave, res: c.res, cls: c.cls, nav: c.nav, semBarra: c.semBarra };
+  window.scrollTo(0, c.rolagem); atualizarBadges();
+  // atualiza em segundo plano; só troca o que mudou
+  try {
+    const res2 = await m.fn(m.params, m.q); if (v !== versao) return;
+    if (res2.redirecionar) { trocar(res2.redirecionar); return; }
+    if (c.res.reidratar?.(res2, tela)) return;
+    if (res2.html === c.res.html) return;
+    const y = window.scrollY; tela.innerHTML = res2.html; acoesTela = res2.acoes || {}; vistaAtual.res = res2; window.scrollTo(0, y);
+  } catch (e) { console.error(e); }
 }
 
 // ---------- contadores (badge de mensagens e notificações) ----------
@@ -174,6 +214,7 @@ document.addEventListener("submit", (e) => {
   const fn = acoesTela[f.dataset.a] || A[f.dataset.a]; if (fn) Promise.resolve(fn(f, e)).catch((err) => { console.error(err); toast(err.message || "Algo deu errado"); });
 });
 addEventListener("hashchange", () => {
+  ehVolta = history.state?.i != null && history.state.i < posI;
   if (history.state?.i == null) { posI += 1; history.replaceState({ i: posI }, ""); } else posI = history.state.i; // entrada nova ou volta/avança
   render();
 });
@@ -181,12 +222,12 @@ addEventListener("hashchange", () => {
 // ---------- início ----------
 let pararGeral = null;
 export async function aoEntrar() {
-  logado = true; document.body.classList.add("logado");
+  logado = true; limparVistas(); document.body.classList.add("logado");
   await recalcularGate().catch(() => {});
   pararGeral?.(); pararGeral = api.assinarGeral(() => atualizarBadges());
   api.lembrarEncontros?.().then((n) => n && atualizarBadges()).catch(() => {});
 }
-export function aoSair() { logado = false; estado.gate = null; document.body.classList.remove("logado"); pararGeral?.(); pararGeral = null; }
+export function aoSair() { limparVistas(); logado = false; estado.gate = null; document.body.classList.remove("logado"); pararGeral?.(); pararGeral = null; }
 
 async function iniciar() {
   $("#barra").innerHTML = `
@@ -213,22 +254,20 @@ async function iniciar() {
     history.pushState({ i: ++posI }, "", alvo);
   }
   ligarVoltarAndroid();
-  await render();
-  tirarSplash();
+  try { await render(); } finally { tirarSplash(); }
 }
-// tela de abertura (folha animada): fica pelo menos 2 s, mesmo se o app carregar rápido, e sai com fade
-const SPLASH_MIN = 2000;
-const _t0 = performance.now();
+// tela de abertura (folha animada): sem espera fixa. Sai assim que a sessão foi checada e a primeira tela está pronta.
+// Se o carregamento demorar, ela continua (nunca fica em branco); por segurança sai sozinha em 8 s.
+let splashFora = false;
+export const msSplash = { valor: null };
 function tirarSplash() {
-  const sp = document.getElementById("splash"); if (!sp) return;
-  const esperar = Math.max(0, SPLASH_MIN - (performance.now() - _t0));
-  setTimeout(() => {
-    sp.classList.add("sai");
-    setTimeout(() => sp.remove(), 500);
-    if (globalThis.Capacitor?.isNativePlatform?.()) import("@capacitor/splash-screen").then(({ SplashScreen }) => SplashScreen.hide()).catch(() => {});
-  }, esperar);
+  if (splashFora) return; splashFora = true; msSplash.valor = Math.round(performance.now()); window.__msSplash = msSplash.valor;
+  const sp = document.getElementById("splash");
+  if (sp) { sp.classList.add("sai"); setTimeout(() => sp.remove(), 250); }
+  if (globalThis.Capacitor?.isNativePlatform?.()) import("@capacitor/splash-screen").then(({ SplashScreen }) => SplashScreen.hide({ fadeOutDuration: 150 })).catch(() => {});
 }
-iniciar();
+setTimeout(tirarSplash, 8000);
+iniciar().catch((e) => { console.error(e); tirarSplash(); });
 
 // botão/gesto "voltar" do Android no app instalado (Capacitor): volta uma tela; só sai do app no Início
 function ligarVoltarAndroid() {

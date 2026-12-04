@@ -676,9 +676,9 @@ body { font-size: 14.5px; line-height: 1.42; }
 .grav-deslize svg { width: 16px; height: 16px; }
 .grav-trava { position: absolute; right: 12px; bottom: calc(100% + 10px); width: 46px; padding: 10px 0 8px; border-radius: 23px; background: var(--card); box-shadow: var(--sombra); display: grid; justify-items: center; gap: 4px; color: var(--tinta-2); transition: transform .15s; }
 .grav-trava svg { width: 20px; height: 20px; }
-.grav-trava i svg { width: 16px; height: 16px; transform: rotate(180deg); animation: subir 1.2s ease-in-out infinite; }
+.grav-trava i svg { width: 16px; height: 16px; transform: rotate(180deg); animation: subirSeta 1.2s ease-in-out infinite; }
 .grav-trava.quase { transform: translateY(-14px) scale(1.08); color: var(--azul); }
-@keyframes subir { 50% { transform: rotate(180deg) translateY(4px); } }
+@keyframes subirSeta { 50% { transform: rotate(180deg) translateY(4px); } } /* (antes tinha o mesmo nome de 'subir' da folha e fazia a folha girar) */
 .compor .ibtn.grande { width: 58px; height: 58px; margin: -6px -4px -6px 0; }
 .grav-viva { flex: 1; min-height: 46px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border-radius: 23px; background: var(--card); overflow: hidden; }
 .onda-viva { flex: 1; height: 28px; display: flex; align-items: center; justify-content: flex-end; gap: 2px; overflow: hidden; }
@@ -774,3 +774,6 @@ body.modo-ajustes .seg button:active {
   transform: none !important;
   filter: none !important;
 }
+
+/* sem movimento para quem pede menos animação */
+@media (prefers-reduced-motion: reduce) { .veu, .folha-opcoes, .post, .toast { animation: none !important; } }
