@@ -2,6 +2,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { validarEnquete } from "./regras.js";
 import { extensao } from "../midia.js";
+import { metodosV06Supabase } from "./supabase-v06.js";
 
 const ehUuid = (s) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
 const traduzErro = (e) => {
@@ -17,7 +18,13 @@ const traduzErro = (e) => {
   if (/usuario_check/i.test(m)) return "Usuário: use 3 a 30 letras minúsculas, números, ponto ou _.";
   if (/denuncias_denunciante_alvo/i.test(m)) return "Você já denunciou isso. Obrigado!";
   if (/só recebe mensagens de quem ela segue/i.test(m)) return "Essa pessoa só recebe mensagens de quem ela segue.";
-  if (/perfis_privados_nascimento_check|nascimento/i.test(m)) return "Você precisa ter pelo menos 13 anos.";
+  if (/só recebe mensagens das conexões/i.test(m)) return "Essa pessoa só recebe mensagens das conexões dela.";
+  if (/não está recebendo mensagens/i.test(m)) return "Essa pessoa não está recebendo mensagens novas.";
+  if (/18 anos/i.test(m)) return "Você precisa ter 18 anos ou mais para usar a Clareira.";
+  if (/Muitas tentativas/i.test(m)) return "Muitas tentativas. Espere 15 minutos e tente de novo.";
+  if (/Até 3 publicações fixadas|fixad/i.test(m)) return "Você pode fixar até 3 publicações.";
+  if (/perfis_privados_nascimento_check|nascimento/i.test(m)) return "Você precisa ter 18 anos ou mais para usar a Clareira.";
+  if (/perfis_prof_ck/i.test(m)) return "Confira o perfil profissional: cargo e empresa até 80 letras, até 20 competências.";
   if (/perfis_extra_check/i.test(m)) return "Confira: localização até 60 letras, site até 200 e WhatsApp só com números (DDD + número).";
   if (/posts_extras_check/i.test(m)) return "No máximo 10 fotos por post.";
   if (/encontros_check|encontros_titulo_check/i.test(m)) return "Confira o encontro: título de 3 a 80 letras, um lugar ou link, e o fim depois do começo.";
@@ -55,9 +62,11 @@ export function criarApiSupabase(url, chave) {
     return (id) => perfisCache.get(id) || { id, nome: "Alguém", usuario: "" };
   }
   const postDe = (r) => ({ id: r.id, autor: { id: r.autor, nome: r.autor_nome, usuario: r.autor_usuario, avatar_url: r.autor_avatar, verificado: !!r.autor_verificado }, grupo: r.grupo_id ? { id: r.grupo_id, nome: r.grupo_nome } : null,
-    legenda: r.legenda, midia_tipo: r.midia_tipo, midia_url: pub("posts", r.midia_path), criado_em: r.criado_em, curtidas: Number(r.curtidas), comentarios: Number(r.comentarios), curti: r.curti, oculto: !!r.oculto,
+    legenda: r.legenda, midia_tipo: r.midia_tipo, midia_url: pub("posts", r.midia_path), criado_em: r.criado_em, curtidas: r.curtidas == null ? null : Number(r.curtidas), comentarios: Number(r.comentarios), curti: r.curti, oculto: !!r.oculto,
     extras: (r.extras || []).map((x) => pub("posts", x)), salvei: !!r.salvei, lampejo: !!r.lampejo, reposts: Number(r.reposts || 0), repostei: !!r.repostei, marcados: r.marcados || [],
-    cidade_id: r.cidade_id || null, transcricao: r.transcricao || null, enquete: null });
+    cidade_id: r.cidade_id || null, transcricao: r.transcricao || null, enquete: null,
+    publico: r.publico || "todos", sensivel: !!r.sensivel, comentarios_off: !!r.comentarios_off, fixado: !!r.fixado_em, editado: !!r.editado_em,
+    pode_compartilhar: r.pode_compartilhar !== false, curtidas_ocultas: !!r.curtidas_ocultas && r.autor !== uid() });
   // junta as enquetes (resultados e o meu voto) nos posts que têm
   async function comEnquetes(posts) {
     const ids = posts.map((p) => p.id); if (!ids.length) return posts;
@@ -77,13 +86,19 @@ export function criarApiSupabase(url, chave) {
       return { user: { id: u.id, email: u.email } };
     },
     aoMudarSessao(cb) { return sb.auth.onAuthStateChange((ev) => { if (ev === "SIGNED_OUT") euCache = null; cb(ev); }).data.subscription.unsubscribe; },
-    async cadastrar({ email, senha, nome, usuario, cidadeId = null }) {
+    async cadastrar({ email, senha, nome, usuario, cidadeId = null, nascimento = null, aceitouTermos = false }) {
       const meta = { nome, usuario }; if (cidadeId) meta.cidade_id = String(cidadeId);
+      if (nascimento) meta.nascimento = nascimento; if (aceitouTermos) meta.aceitou_termos = "true";
       const data = ok(await sb.auth.signUp({ email, password: senha, options: { data: meta, emailRedirectTo: voltarPara() } }));
       if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) throw new Error("Esse e-mail já tem conta. Tente entrar.");
       return { precisaConfirmar: !data.session };
     },
-    async entrar({ email, senha }) { ok(await sb.auth.signInWithPassword({ email, password: senha })); euCache = null; return api.sessao(); },
+    // entra com e-mail OU nome de usuário (o banco confere a senha e devolve o e-mail; até 5 erros em 15 min)
+    async entrar({ email, senha }) {
+      let e = (email || "").trim();
+      if (!e.includes("@")) { e = ok(await sb.rpc("email_para_login", { p_usuario: e, p_senha: senha })); if (!e) throw new Error("Usuário ou senha incorretos."); }
+      ok(await sb.auth.signInWithPassword({ email: e, password: senha })); euCache = null; return api.sessao();
+    },
     async recuperarSenha(email) { ok(await sb.auth.resetPasswordForEmail(email, { redirectTo: voltarPara() })); },
     async trocarSenha(senha) { ok(await sb.auth.updateUser({ password: senha })); },
     async sair() { await sb.auth.signOut(); euCache = null; perfisCache.clear(); },
@@ -131,11 +146,11 @@ export function criarApiSupabase(url, chave) {
     async painel() { const r = ok(await sb.rpc("painel"))?.[0] || {}; return { visitas: Number(r.visitas_30d || 0), visitantes: Number(r.visitantes_30d || 0), alcance: Number(r.alcance_30d || 0), curtidas: Number(r.curtidas_30d || 0) }; },
     async buscarPessoas(q) {
       q = q.trim().replace(/[%,()]/g, ""); if (!q) return [];
-      return ok(await sb.from("perfis").select("*").or(`nome.ilike.%${q}%,usuario.ilike.%${q}%`).neq("id", uid()).limit(30)).map(guardaPerfil);
+      return ok(await sb.from("perfis").select("*").or(`nome.ilike.%${q}%,usuario.ilike.%${q}%`).neq("id", uid()).eq("aparecer_busca", true).limit(30)).map(guardaPerfil);
     },
     async sugestoes() {
       const sigo = ok(await sb.from("seguidores").select("seguido").eq("seguidor", uid())).map((r) => r.seguido);
-      let q = sb.from("perfis").select("*").neq("id", uid()).order("criado_em", { ascending: false }).limit(12);
+      let q = sb.from("perfis").select("*").neq("id", uid()).eq("aparecer_busca", true).order("criado_em", { ascending: false }).limit(12);
       if (sigo.length) q = q.not("id", "in", `(${sigo.join(",")})`);
       const lista = ok(await q).map(guardaPerfil);
       const comum = new Map();
@@ -165,19 +180,21 @@ export function criarApiSupabase(url, chave) {
       return comEnquetes(ok(await sb.rpc("feed", args)).map(postDe));
     },
     async post(id) {
-      const r = ok(await sb.from("posts").select("*, perfis!posts_autor_fkey(nome, usuario, avatar_url, verificado), grupos(nome)").eq("id", id).maybeSingle());
+      const r = ok(await sb.from("posts").select("*, perfis!posts_autor_fkey(nome, usuario, avatar_url, verificado, ocultar_curtidas, permitir_compartilhar), grupos(nome)").eq("id", id).maybeSingle());
       if (!r) return null;
       const [c1, c2, eu, sv] = await Promise.all([
         sb.from("curtidas").select("*", { count: "exact", head: true }).eq("post_id", id), sb.from("comentarios").select("*", { count: "exact", head: true }).eq("post_id", id),
         sb.from("curtidas").select("post_id").eq("post_id", id).eq("usuario_id", uid()).maybeSingle(), sb.from("salvos").select("post_id").eq("post_id", id).eq("usuario_id", uid()).maybeSingle()]);
-      return (await comEnquetes([postDe({ ...r, salvei: !!sv.data, autor_nome: r.perfis?.nome, autor_usuario: r.perfis?.usuario, autor_avatar: r.perfis?.avatar_url, autor_verificado: r.perfis?.verificado, grupo_nome: r.grupos?.nome, curtidas: c1.count || 0, comentarios: c2.count || 0, curti: !!eu.data })]))[0];
+      return (await comEnquetes([postDe({ ...r, salvei: !!sv.data, autor_nome: r.perfis?.nome, autor_usuario: r.perfis?.usuario, autor_avatar: r.perfis?.avatar_url, autor_verificado: r.perfis?.verificado, grupo_nome: r.grupos?.nome, curtidas: r.perfis?.ocultar_curtidas && r.autor !== uid() ? null : c1.count || 0, comentarios: c2.count || 0, curti: !!eu.data,
+        curtidas_ocultas: !!r.perfis?.ocultar_curtidas, pode_compartilhar: r.autor === uid() || (r.perfis?.permitir_compartilhar !== false && (r.publico || "todos") === "todos" && !r.grupo_id) })]))[0];
     },
-    async criarPost({ legenda, blob, tipo, grupoId, lampejo = false, duracao = null, extras = [], marcados = [], cidadeId = null, transcricao = null, enquete = null }) {
+    async criarPost({ legenda, blob, tipo, grupoId, lampejo = false, duracao = null, extras = [], marcados = [], cidadeId = null, transcricao = null, enquete = null, publico = "todos", sensivel = false, comentariosOff = false }) {
       if (enquete) validarEnquete(enquete);
       if (lampejo && (tipo !== "video" || !blob)) throw new Error("O Lampejo precisa de um vídeo.");
       if (extras.length > 9) throw new Error("No máximo 10 fotos por post.");
       const midia_path = blob ? await subir("posts", uid(), blob) : null;
       const linha = { autor: uid(), legenda: legenda || "", grupo_id: grupoId || null, midia_tipo: blob ? tipo : null, midia_path };
+      if (publico === "conexoes" && !grupoId) linha.publico = "conexoes"; if (sensivel) linha.sensivel = true; if (comentariosOff) linha.comentarios_off = true; // colunas da migração 8
       if (extras.length && tipo === "foto") linha.extras = await Promise.all(extras.map((b) => subir("posts", uid(), b)));
       if (lampejo) Object.assign(linha, { lampejo: true, duracao: duracao ? Math.min(60, Math.round(duracao * 10) / 10) : null });
       if (cidadeId && !grupoId) linha.cidade_id = cidadeId;
@@ -219,9 +236,10 @@ export function criarApiSupabase(url, chave) {
     async lampejos({ antes = null, autor = null } = {}) {
       const rs = ok(await sb.rpc("lampejos", { p_antes: antes, p_limite: 10, p_autor: autor }));
       const get = await perfisPorId(rs.map((r) => r.autor)).catch(() => () => ({})); // selo de verificado (a função lampejos não devolve)
-      return rs.map((r) => ({ id: r.id, autor: { id: r.autor, nome: r.autor_nome, usuario: r.autor_usuario, avatar_url: r.autor_avatar, verificado: !!get(r.autor).verificado },
+      return rs.map((r) => ({ id: r.id, autor: { id: r.autor, nome: r.autor_nome, usuario: r.autor_usuario, avatar_url: r.autor_avatar, verificado: !!(r.autor_verificado ?? get(r.autor).verificado) },
         legenda: r.legenda, midia_tipo: "video", midia_url: pub("posts", r.midia_path), duracao: r.duracao ? Number(r.duracao) : null, criado_em: r.criado_em,
-        curtidas: Number(r.curtidas), comentarios: Number(r.comentarios), vistas: r.vistas || 0, curti: r.curti, salvei: r.salvei, sigo: r.sigo, oculto: !!r.oculto, lampejo: true }));
+        curtidas: r.curtidas == null ? null : Number(r.curtidas), comentarios: Number(r.comentarios), vistas: r.vistas || 0, curti: r.curti, salvei: r.salvei, sigo: r.sigo, oculto: !!r.oculto, lampejo: true,
+        sensivel: !!r.sensivel, comentarios_off: !!r.comentarios_off, curtidas_ocultas: !!r.curtidas_ocultas && r.autor !== uid(), pode_compartilhar: r.pode_compartilhar !== false }));
     },
     async verLampejo(id) { await sb.from("post_vistas").upsert({ post_id: id, usuario_id: uid() }, { onConflict: "post_id,usuario_id", ignoreDuplicates: true }); },
     async salvarPost(id, on) {
@@ -234,9 +252,11 @@ export function criarApiSupabase(url, chave) {
     },
     async comentarios(postId) {
       const rs = ok(await sb.from("comentarios").select("*").eq("post_id", postId).order("criado_em").limit(300)).filter((r) => !r.oculto || r.autor === uid());
-      const get = await perfisPorId(rs.map((r) => r.autor)); return rs.map((r) => ({ ...r, autor: get(r.autor) }));
+      const cs = rs.length ? ((await sb.from("comentario_curtidas").select("comentario_id, usuario_id").in("comentario_id", rs.map((r) => r.id))).data || []) : [];
+      const get = await perfisPorId(rs.map((r) => r.autor));
+      return rs.map((r) => ({ ...r, autor: get(r.autor), curtidas: cs.filter((c) => c.comentario_id === r.id).length, curti: cs.some((c) => c.comentario_id === r.id && c.usuario_id === uid()) }));
     },
-    async comentar(postId, texto) { ok(await sb.from("comentarios").insert({ post_id: postId, autor: uid(), texto })); },
+    async comentar(postId, texto, respostaA = null) { const linha = { post_id: postId, autor: uid(), texto }; if (respostaA) linha.resposta_a = respostaA; ok(await sb.from("comentarios").insert(linha)); },
     async apagarComentario(id) { if (!ok(await sb.from("comentarios").delete().eq("id", id).select("id")).length) throw new Error("Você não pode apagar este comentário."); },
 
     // ---------- grupos ----------
@@ -361,16 +381,17 @@ export function criarApiSupabase(url, chave) {
 
     // ---------- Clarões (24 h) ----------
     async claroes() {
-      const rs = ok(await sb.from("claroes").select("*").gt("expira_em", new Date().toISOString()).order("criado_em").limit(300));
+      const sil = new Set(ok(await sb.from("silenciados").select("silenciado").eq("quem", uid())).map((r) => r.silenciado)); // silenciados somem da barra de Clarões
+      const rs = ok(await sb.from("claroes").select("*").gt("expira_em", new Date().toISOString()).order("criado_em").limit(300)).filter((r) => !sil.has(r.autor));
       const vistos = new Set(rs.length ? ok(await sb.from("clarao_vistas").select("clarao_id").eq("usuario_id", uid()).in("clarao_id", rs.map((r) => r.id))).map((r) => r.clarao_id) : []);
       const get = await perfisPorId(rs.map((r) => r.autor)); const por = new Map();
-      for (const r of rs) { if (!por.has(r.autor)) por.set(r.autor, { autor: get(r.autor), itens: [] }); por.get(r.autor).itens.push({ id: r.id, midia_tipo: r.midia_tipo, midia_url: pub("posts", r.midia_path), legenda: r.legenda, musica: r.musica || null, criado_em: r.criado_em, expira_em: r.expira_em, visto: r.autor === uid() || vistos.has(r.id) }); }
+      for (const r of rs) { if (!por.has(r.autor)) por.set(r.autor, { autor: get(r.autor), itens: [] }); por.get(r.autor).itens.push({ id: r.id, midia_tipo: r.midia_tipo, midia_url: pub("posts", r.midia_path), legenda: r.legenda, musica: r.musica || null, criado_em: r.criado_em, expira_em: r.expira_em, visto: r.autor === uid() || vistos.has(r.id), publico: r.publico || "todos" }); }
       return [...por.values()].map((g) => ({ ...g, novos: g.itens.some((i) => !i.visto) })).sort((a, b) => (a.autor.id === uid() ? -1 : b.autor.id === uid() ? 1 : b.novos - a.novos || (a.itens.at(-1).criado_em < b.itens.at(-1).criado_em ? 1 : -1)));
     },
-    async criarClarao({ blob, tipo, legenda = "", musica = null, musicaInicio = null }) {
+    async criarClarao({ blob, tipo, legenda = "", musica = null, musicaInicio = null, publico = "todos" }) {
       if (!blob) throw new Error("Escolha uma foto, vídeo ou áudio para o Clarão.");
       const midia_path = await subir("posts", uid(), blob);
-      const linha = { midia_tipo: tipo, midia_path, legenda };
+      const linha = { midia_tipo: tipo, midia_path, legenda }; if (publico === "melhores") linha.publico = "melhores";
       if (musica) Object.assign(linha, { musica: String(musica).trim().slice(0, 60), musica_inicio: musicaInicio == null ? null : Math.max(0, Math.round(musicaInicio * 100) / 100) }); // coluna da migração 7
       return ok(await sb.from("claroes").insert(linha).select("id").single()).id;
     },
@@ -476,5 +497,6 @@ export function criarApiSupabase(url, chave) {
       grupo: r.grupo_id ? { id: r.grupo_id, nome: r.grupo_nome } : null, vou: Number(r.vou || 0), talvez: Number(r.talvez || 0), minha: r.minha || null,
       autor: { id: r.autor, nome: r.autor_nome, usuario: r.autor_usuario, avatar_url: r.autor_avatar, verificado: !!r.autor_verificado }, cidade_id: r.cidade_id || null };
   }
+  Object.assign(api, metodosV06Supabase({ sb, ok, uid, pub, subir, perfisPorId, guardaPerfil, traduzErro, perfisCache, api, definirEu: (p) => (euCache = guardaPerfil(p)) }));
   return api;
 }
