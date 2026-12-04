@@ -9,7 +9,7 @@ import { estadoPush, ativarPush, desativarPush } from "../push.js";
 import { TERMOS, POLITICA, VERSAO_TERMOS, CONTATO } from "../legal.js";
 import { IDIOMAS, idioma, definirIdioma } from "../i18n.js";
 
-export const VERSAO = "0.6.0";
+export const VERSAO = "0.6.1";
 const seta = () => icon("chevright").replace("<svg", '<svg style="width:18px;height:18px;color:var(--tinta-3)"');
 const link = (href, ic, t, d = "", extra = "") => `<a class="linha aj-item" href="${href}">${icon(ic)}<span class="meio"><b>${t}</b>${d ? `<small>${d}</small>` : ""}</span>${extra}${seta()}</a>`;
 const chave = (id, on, titulo, desc, ic, attrs = "") => `<label class="linha alternar">${icon(ic)}<span class="meio"><b>${titulo}</b>${desc ? `<small>${desc}</small>` : ""}</span><input type="checkbox" class="chave" id="${id}" ${on ? "checked" : ""} ${attrs}></label>`;

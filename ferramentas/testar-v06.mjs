@@ -53,7 +53,7 @@ try {
   await ir("#/ajustes", 1200);
   ok("Configurações: nome no topo leva a Editar perfil", await A.ev(`document.querySelector('.cfg-eu')?.getAttribute('href')==='#/editar-perfil' && document.querySelector('.cfg-eu').innerText.includes(${JSON.stringify(U.nome)})`));
   ok("Configurações: 5 blocos (Sua conta … Mais info) + Entrar", await A.ev("['Sua conta','Quem pode ver','O que você vê','Como você usa','Mais info','Entrar'].every(t=>document.body.textContent.includes(t))"));
-  ok("rodapé mostra modo e versão 0.6.0", await A.ev(`(()=>{const r=document.querySelector('.cfg-rodape')?.innerText||'';return r.includes('0.6.0') && r.includes(${JSON.stringify(demo ? "demonstração" : "Conectado")})})()`));
+  ok("rodapé mostra modo e versão 0.6.1", await A.ev(`(()=>{const r=document.querySelector('.cfg-rodape')?.innerText||'';return r.includes('0.6.1') && r.includes(${JSON.stringify(demo ? "demonstração" : "Conectado")})})()`));
   ok("sem animação de toque nas configurações", await A.ev("document.body.classList.contains('modo-ajustes')"));
   await P("configuracoes"); await A.ev("scrollTo(0,99999),1"); await P("configuracoes-fim"); await A.ev("scrollTo(0,0),1");
   await ir("#/editar-perfil", 1200);

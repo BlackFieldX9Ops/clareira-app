@@ -80,6 +80,12 @@ App no ar: https://blackfieldx9ops.github.io/clareira-app/ · Repositório: http
 - Abertura de 2 segundos.
 - **APK 0.5.0** (versionCode 5).
 
+### v0.6.1: navegação do perfil e animações (APK 0.6.1; só comportamento, o visual é o mesmo)
+- **Abas do perfil** (Posts, Lampejos, Repostados, Marcados, Sobre, Salvos): trocam só a área de baixo. O topo não é refeito e a rolagem fica onde estava. A aba fica guardada no endereço.
+- **Voltar para o perfil** (de Editar perfil, sino, menu ☰, Seu painel, Compartilhar perfil, Ver tudo, Configurações, criar, conversa…): o perfil volta do jeito que estava (aba, rolagem, conteúdo) e se atualiza em segundo plano; só muda o que mudou. Enquanto a nova tela carrega, o perfil fica na frente (sem piscar).
+- **Rotação removida**: a folha de opções (Criar, menu ☰, nome da conta) girava 180° ao abrir. Havia dois `@keyframes subir` no CSS e o segundo (da setinha do gravador de áudio) vencia. Agora a folha só sobe (0,2 s) e quem pede menos movimento não vê animação.
+- **Abertura (splash) sem espera fixa**: some assim que a sessão foi checada e a primeira tela está pronta (antes: mínimo de 2 s + fade de 0,5 s + o APK com 2 s fixos). Se demorar, continua na tela; por segurança sai em 8 s. No APK: `launchShowDuration` 0 e `SplashScreen.hide()` quando a primeira tela fica pronta.
+
 ### v0.6: guia de Configurações do Carlos (no ar desde 04/12; APK 0.6)
 - **Configurações novas**: seu nome no topo abre Editar perfil; blocos Sua conta · Quem pode ver · O que você vê · Como você usa · Mais info · Entrar; rodapé com modo (demonstração/conectado) e versão. Sem animação ao tocar.
 - **Sua conta**: perfil profissional (cargo, empresa, competências, experiência, formação) na aba **Sobre** e capa; Informações da conta (só leitura); Senha e segurança (senha atual, mínimo 8, botão só libera certo, dicas); **Conexões** (amizade dos dois lados, Aceitar/Recusar, ícone de pessoas ao lado de Mensagem); Salvos.
