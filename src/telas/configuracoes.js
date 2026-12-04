@@ -304,7 +304,7 @@ export function telaTermosPrivacidade() {
   return tela("Termos e privacidade", `<div class="cartao" style="margin-top:6px">${link("#/termos", "doc", "Termos de Uso", `Versão de ${VERSAO_TERMOS}`)}${link("#/politica-privacidade", "shield", "Política de Privacidade", "Como cuidamos dos seus dados (LGPD)")}${link("#/conta-info", "check", "Quando você aceitou", "Veja em Informações da conta")}</div>
     <p class="dica pad">São os mesmos textos que você aceitou ao criar a conta.</p>`);
 }
-const legal = (titulo, secoes) => ({ nav: "perfil", semBarra: true, html: `${topo(titulo, { voltar: "#/termos-privacidade" })}<article class="texto-legal">${secoes.map(([h, p]) => `<h3>${h}</h3><p>${esc(p)}</p>`).join("")}<p class="dica">Versão em vigor: ${VERSAO_TERMOS}.</p></article>` });
+const legal = (titulo, secoes) => ({ nav: "perfil", semBarra: true, html: `${topo(titulo, { voltar: api.eu() ? "#/termos-privacidade" : "#/cadastrar" })}<article class="texto-legal">${secoes.map(([h, p]) => `<h3>${h}</h3><p>${esc(p)}</p>`).join("")}<p class="dica">Versão em vigor: ${VERSAO_TERMOS}.</p></article>` });
 export const telaTermos = () => legal("Termos de Uso", TERMOS);
 export const telaPolitica = () => legal("Política de Privacidade", POLITICA);
 

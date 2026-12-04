@@ -46,6 +46,7 @@ export function telaMae(hash = location.hash) {
   if (s[0] === "grupo") return s.length > 2 ? `#/grupo/${s[1]}` : "#/grupos";
   if (s[0] === "perfil" && s.length > 2) return `#/perfil/${s[1]}`;
   if (s[0] === "nova-senha" && !logado) return "#/boas-vindas";
+  if ((s[0] === "termos" || s[0] === "politica-privacidade") && !logado) return "#/cadastrar";
   return mapa[s[0]] || (logado ? "#/inicio" : "#/boas-vindas");
 }
 // troca a tela atual sem criar entrada nova (substitui location.replace)
@@ -67,7 +68,7 @@ const ROTAS = [
   ["denunciar/:tipo/:id", seguranca.telaDenunciar], ["bloqueados", cfg.telaBloqueadas], ["moderacao", seguranca.telaModeracao], ["clarao/:autor", claroes.telaClarao],
   ["painel", perfil.telaPainel], ["pedidos", perfil.telaPedidos], ["destaque/:id", perfil.telaDestaque],
   ["encontros", encontros.telaEncontros], ["encontro/:id", encontros.telaEncontro], ["novo-encontro", encontros.telaNovoEncontro],
-  ["privacidade", cfg.telaPrivacidade], ["ajustes-notificacoes", cfg.telaNotificacoesAjustes], ["ajustes-conversas", cfg.telaPrivacidade], ["ajustes-dados", ajustes.telaDados], ["sobre", ajustes.telaSobre], ["termos", cfg.telaTermos, { livre: true }], ["politica-privacidade", cfg.telaPolitica, { livre: true }],
+  ["privacidade", cfg.telaPrivacidade], ["ajustes-notificacoes", cfg.telaNotificacoesAjustes], ["ajustes-conversas", cfg.telaPrivacidade], ["ajustes-dados", ajustes.telaDados], ["sobre", ajustes.telaSobre], ["termos", cfg.telaTermos, { livre: true, aberta: true }], ["politica-privacidade", cfg.telaPolitica, { livre: true, aberta: true }],
   ["excluir-conta", cfg.telaExcluir], ["revisoes", ajustes.telaRevisoes], ["suspensa", ajustes.telaSuspensa],
   ["conta-info", cfg.telaInfoConta], ["senha-seguranca", cfg.telaSenha], ["conexoes", cfg.telaConexoesPedidos], ["melhores-amigos", cfg.telaMelhoresAmigos], ["silenciados", cfg.telaSilenciadas],
   ["conteudo-sensivel", cfg.telaSensivel], ["seu-tempo", cfg.telaTempo], ["aparencia", cfg.telaAparencia], ["toques", cfg.telaToques], ["ajustes-camera", cfg.telaCameraAjustes], ["reproducao", cfg.telaReproducao],
@@ -102,7 +103,7 @@ export async function render() {
   document.body.classList.toggle("modo-ajustes", modoAj);
   const m = achar(location.hash || "#/inicio");
   if (!m) { trocar(logado ? "#/inicio" : "#/boas-vindas"); return; }
-  if (!m.opt.publica && !logado) { trocar("#/boas-vindas"); return; }
+  if (!m.opt.publica && !m.opt.aberta && !logado) { trocar("#/boas-vindas"); return; } // aberta: Termos e Política, com ou sem conta
   if (m.opt.publica && logado && !location.hash.startsWith("#/nova-senha")) { trocar("#/inicio"); return; }
   // conta marcada para exclusão (30 dias) ou sem data de nascimento / aceite dos Termos: primeiro resolve isso
   if (logado && !m.opt.publica && !m.opt.livre && estado.gate) {
