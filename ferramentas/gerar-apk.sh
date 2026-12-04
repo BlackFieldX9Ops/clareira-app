@@ -14,7 +14,7 @@ M=android/app/src/main
 # permissões de câmera e microfone (gravar áudio e vídeo no app)
 grep -q RECORD_AUDIO $M/AndroidManifest.xml || sed -i 's|    <uses-permission android:name="android.permission.INTERNET" />|    <uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.CAMERA" />\n    <uses-permission android:name="android.permission.RECORD_AUDIO" />\n    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />|' $M/AndroidManifest.xml
 sed -i 's/#FFFFFF/#1E6BFF/; s/#0F1626/#1E6BFF/' $M/res/values/ic_launcher_background.xml
-sed -i -E 's/versionName "[^"]+"/versionName "0.5.0"/; s/versionCode [0-9]+/versionCode 5/' android/app/build.gradle
+sed -i -E 's/versionName "[^"]+"/versionName "0.6.0"/; s/versionCode [0-9]+/versionCode 6/' android/app/build.gradle
 # notificações (Android 13+) e volta do login com Google (br.clareira.app://entrar)
 grep -q POST_NOTIFICATIONS $M/AndroidManifest.xml || sed -i 's|    <uses-permission android:name="android.permission.INTERNET" />|    <uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />|' $M/AndroidManifest.xml
 grep -q 'android:scheme="br.clareira.app"' $M/AndroidManifest.xml || python3 - <<'PY'

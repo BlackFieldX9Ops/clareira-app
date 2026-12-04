@@ -12,7 +12,7 @@ export async function abrirChrome({ extra = [] } = {}) {
   let id = 0; const pend = new Map(), handlers = new Map();
   ws.onmessage = (m) => { const d = JSON.parse(m.data); if (d.id && pend.has(d.id)) { pend.get(d.id)(d); pend.delete(d.id); } else if (d.method && d.sessionId && handlers.has(d.sessionId)) handlers.get(d.sessionId)(d); };
   const send = (method, params = {}, sessionId) => new Promise((r, j) => { const i = ++id; const t = setTimeout(() => { pend.delete(i); j(new Error(`CDP sem resposta: ${method}`)); }, 25000); pend.set(i, (v) => { clearTimeout(t); r(v); }); ws.send(JSON.stringify({ id: i, method, params, sessionId })); });
-  async function novaAba(nome, { separar = false } = {}) {
+  async function novaAba(nome, { separar = false, idioma = "pt-BR" } = {}) {
     const ctx = separar ? (await send("Target.createBrowserContext", { disposeOnDetach: true })).result.browserContextId : undefined;
     const { result: { targetId } } = await send("Target.createTarget", { url: "about:blank", ...(ctx ? { browserContextId: ctx } : {}) });
     const { result: { sessionId } } = await send("Target.attachToTarget", { targetId, flatten: true });
@@ -25,7 +25,7 @@ export async function abrirChrome({ extra = [] } = {}) {
     await s("Runtime.enable"); await s("Page.enable"); await s("DOM.enable");
     await s("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
     await s("Emulation.setTouchEmulationEnabled", { enabled: true, maxTouchPoints: 5 });
-    await s("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36" });
+    await s("Emulation.setUserAgentOverride", { userAgent: "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Mobile Safari/537.36", acceptLanguage: idioma }); // celular em português (o app segue o idioma do aparelho na 1ª vez)
     const ev = async (expr) => { const r = await s("Runtime.evaluate", { expression: expr, awaitPromise: true, returnByValue: true }); if (r.result?.exceptionDetails) throw new Error(`[${nome}] ` + (r.result.exceptionDetails.exception?.description || r.result.exceptionDetails.text)); return r.result?.result?.value; };
     const frente = async () => { if (send.ativa !== sessionId) { await s("Page.bringToFront"); send.ativa = sessionId; await sleep(150); } };
     const aba = {
