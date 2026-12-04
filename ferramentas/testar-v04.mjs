@@ -16,7 +16,7 @@ try {
   async function cadastrar(T, p) {
     await T.esperar("location.hash==='#/boas-vindas'"); await T.tocarEm('a[href="#/cadastrar"]'); await T.esperar("!!document.querySelector('form[data-a=cadastrar]')");
     await T.digitar("[name=nome]", p.nome); await T.digitar("[name=usuario]", p.usuario); await T.digitar("[name=email]", p.email); await T.digitar("[name=senha]", p.senha);
-    await T.tocarEm("[name=aceito]"); await T.tocarEm("form[data-a=cadastrar] button[type=submit]");
+    await T.ev("(()=>{const n=document.querySelector('[name=nascimento]');if(n)n.value='1995-05-10'})()"); await T.tocarEm("[name=aceito]"); await T.tocarEm("form[data-a=cadastrar] button[type=submit]");
     return T.esperar("location.hash==='#/inicio'", 12000);
   }
   const opcao = async (T, texto) => { const a = await T.ev(`(()=>{const o=[...document.querySelectorAll('.folha-opcoes .opc')].find(x=>x.innerText.includes(${JSON.stringify(texto)}));if(!o)return false;o.setAttribute('data-teste','opc');return true})()`); if (!a) return false; await T.tocarEm("[data-teste=opc]"); return true; };
@@ -36,7 +36,7 @@ try {
   await A.ir(URL0 + "#/perfil", 1200);
   ok("perfil: topo com @usuario e ☰", await A.ev(`document.querySelector('.topo')?.innerText.includes(${JSON.stringify(A_.usuario)}) && !!document.querySelector('[data-a=menuPerfilProprio]')`));
   ok("perfil: nota, contadores, Editar · Compartilhar", await A.ev("!!document.querySelector('.pf-nota') && /seguidor/.test(document.body.innerText) && !!document.querySelector('a[href=\"#/editar-perfil\"]') && !!document.querySelector('[data-a=compartilharPerfil]')"));
-  ok("perfil: 5 abas (grade, Lampejos, repostados, marcados, salvos)", await A.ev("document.querySelectorAll('.abas-pf a').length===5"));
+  ok("perfil: 6 abas (grade, Lampejos, repostados, marcados, Sobre, salvos)", await A.ev("document.querySelectorAll('.abas-pf a').length===6"));
   await A.ir(URL0 + "#/perfil?aba=salvos", 1000); ok("aba Salvos mostra o post salvo", await A.esperar("document.querySelectorAll('.grade a').length===1", 4000));
   await A.ir(URL0 + "#/perfil", 1000); await A.tocarEm(".pf-nota"); await A.esperar("!!document.querySelector('[data-nota] [name=t]')");
   await A.digitar("[data-nota] [name=t]", "Alguém pro forró sábado?"); await A.tocarEm("[data-nota] button[type=submit]");
@@ -88,8 +88,8 @@ try {
   await A.ir(URL0 + "#/encontros", 1200); ok("agenda lista o encontro", await A.esperar("document.body.innerText.includes('Trilha no Catimbau')", 5000));
   await A.ir(URL0 + "#/grupos", 1200); ok("Grupos: Explorar acima de Meus grupos", await A.ev("(()=>{const t=document.body.innerText;const e=t.search(/Explorar/),m=t.search(/Meus grupos/);return e>=0&&(m<0||e<m)})()"));
 
-  await A.ir(URL0 + "#/ajustes-notificacoes", 1200); await A.ev("document.querySelector('[data-k=curtidas]').click()"); await sleep(800);
-  await A.ir(URL0 + "#/ajustes-notificacoes", 1200); ok("desligar notificação de curtidas fica salvo", await A.ev("document.querySelector('[data-k=curtidas]').checked===false"));
+  await A.ir(URL0 + "#/ajustes-notificacoes", 1200); await A.ev("document.querySelector('[data-k=\"curtidas,comentarios\"]').click()"); await sleep(800);
+  await A.ir(URL0 + "#/ajustes-notificacoes", 1200); ok("desligar notificação de curtidas fica salvo", await A.ev("document.querySelector('[data-k=\"curtidas,comentarios\"]').checked===false"));
   await A.ir(URL0 + "#/privacidade", 1200); await A.tocarEm("[data-a=opcao][data-k=quem_mensagem][data-v=ninguem]"); await sleep(800);
   await A.ir(URL0 + "#/privacidade", 1200); ok("“Ninguém pode me mandar mensagem” fica salvo", await A.ev("document.querySelector('[data-k=quem_mensagem][data-v=ninguem]')?.classList.contains('on')"));
   for (const r of ["sobre", "termos", "politica-privacidade", "excluir-conta"]) { await A.ir(URL0 + "#/" + r, 900); ok(`página ${r} abre com seta de voltar`, await A.ev("!!document.querySelector('.topo [data-voltar]') && document.body.innerText.length>80")); }

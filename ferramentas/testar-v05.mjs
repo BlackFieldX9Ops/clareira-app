@@ -35,7 +35,7 @@ try {
     ok(`${p.nome}: acha a cidade “${p.busca}” na lista do IBGE`, await escolher(T, p.busca, p.cidade));
     ok(`${p.nome}: campo mostra ${p.cidade}`, await T.esperar(`document.querySelector('[data-cidade-nome]').textContent===${JSON.stringify(p.cidade)}`, 2000));
     await T.digitar("[name=email]", p.email); await T.digitar("[name=senha]", p.senha);
-    await T.tocarEm("[name=aceito]"); await T.tocarEm("form[data-a=cadastrar] button[type=submit]");
+    await T.ev("(()=>{const n=document.querySelector('[name=nascimento]');if(n)n.value='1995-05-10'})()"); await T.tocarEm("[name=aceito]"); await T.tocarEm("form[data-a=cadastrar] button[type=submit]");
     return T.esperar("location.hash==='#/inicio'", 12000);
   }
   ok("A se cadastra com a cidade", await cadastrar(A, A_, true));

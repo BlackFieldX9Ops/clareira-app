@@ -4,7 +4,7 @@ const c = await abrirChrome(); let falhas = 0; const ok = (n, v) => { console.lo
 try {
   const A = await c.novaAba("A"); await A.tema("light"); await A.ir(U, 1500);
   await A.tocarEm('a[href="#/cadastrar"]'); await A.esperar("!!document.querySelector('form[data-a=cadastrar]')");
-  await A.digitar("[name=nome]", "Carlos Teste"); await A.digitar("[name=usuario]", "carlos.t"); await A.digitar("[name=email]", "c@t.br"); await A.digitar("[name=senha]", "senha123"); await A.tocarEm("[name=aceito]");
+  await A.digitar("[name=nome]", "Carlos Teste"); await A.digitar("[name=usuario]", "carlos.t"); await A.digitar("[name=email]", "c@t.br"); await A.digitar("[name=senha]", "senha123"); await A.ev("(()=>{const n=document.querySelector('[name=nascimento]');if(n)n.value='1995-05-10'})()"); await A.tocarEm("[name=aceito]");
   await A.tocarEm("form[data-a=cadastrar] button[type=submit]"); await A.esperar("location.hash==='#/inicio'", 10000); await sleep(800);
   await A.ev("location.hash='#/mensagens'"); await sleep(1000); await A.tocarEm(".linha[href^='#/chat/']"); await A.esperar("!!document.querySelector('#btnMic')");
   const pos = async (sel) => A.ev(`(()=>{const r=document.querySelector(${JSON.stringify(sel)}).getBoundingClientRect();return [r.left+r.width/2,r.top+r.height/2]})()`);
