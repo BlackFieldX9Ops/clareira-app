@@ -28,7 +28,7 @@ try {
   async function cadastrar(T, p) {
     await T.tocarEm('a[href="#/cadastrar"]'); await T.esperar("!!document.querySelector('form[data-a=cadastrar]')");
     await T.digitar("[name=nome]", p.nome); await T.digitar("[name=usuario]", p.usuario); await T.digitar("[name=email]", p.email); await T.digitar("[name=senha]", p.senha);
-    await T.tocarEm("[name=aceito]");
+    await T.ev("(()=>{const n=document.querySelector('[name=nascimento]');if(n)n.value='1995-05-10'})()"); await T.tocarEm("[name=aceito]");
     if (T === A) await T.print(`${PR}/02-cadastro.png`);
     await T.tocarEm("form[data-a=cadastrar] button[type=submit]");
     return T.esperar("location.hash==='#/inicio' && !!document.querySelector('.barra:not(.oculta)')", 12000);
@@ -137,10 +137,10 @@ try {
   await A.tocarEm(`[data-conv="${chat1}"]`); await A.esperar("location.hash.startsWith('#/chat/')");
   await A.ev("history.back()"); ok("gesto/botão voltar na conversa volta para Mensagens (não sai do app)", await A.esperar("location.hash==='#/mensagens' && !!document.querySelector('[data-conv]')"));
   await A.ev("history.back()"); ok("voltar de novo vai para a tela anterior (Início)", await A.esperar("location.hash==='#/inicio'"));
-  await A.ir(URL0 + "#/ajustes", 1200); await A.tocarEm('a[href="#/nova-senha"]'); await A.esperar("location.hash==='#/nova-senha'");
+  await A.ir(URL0 + "#/ajustes", 1200); await A.tocarEm('a[href="#/senha-seguranca"]'); await A.esperar("location.hash==='#/senha-seguranca'");
   ok("Trocar senha tem seta de voltar", await A.ev("!!document.querySelector('.topo [data-voltar]')"));
   await A.tocarEm(".topo [data-voltar]"); ok("seta do Trocar senha volta para Ajustes", await A.esperar("location.hash==='#/ajustes'"));
-  await A.tocarEm('a[href="#/nova-senha"]'); await A.esperar("location.hash==='#/nova-senha'");
+  await A.tocarEm('a[href="#/senha-seguranca"]'); await A.esperar("location.hash==='#/senha-seguranca'");
   await A.ev("history.back()"); ok("gesto voltar no Trocar senha volta para Ajustes", await A.esperar("location.hash==='#/ajustes'"));
   // abriu o app direto numa conversa (link/notificação): voltar → Mensagens → Início
   await A.ir("about:blank", 300); await A.ir(URL0 + "#/chat/" + chat1, 2200);
@@ -155,12 +155,12 @@ try {
   await A.print(`${PR}/10-notificacoes.png`);
 
   // ---------- tema ----------
-  await A.ir(URL0 + "#/ajustes", 1200); await A.tocarEm("[data-a=tema][data-k=escuro]");
-  ok("Ajustes → Escuro", await A.esperar("getComputedStyle(document.body).backgroundColor==='rgb(15, 22, 38)'"));
+  await A.ir(URL0 + "#/aparencia", 1200); await A.tocarEm("[data-a=tema][data-v=escuro]");
+  ok("Aparência → Escuro", await A.esperar("getComputedStyle(document.body).backgroundColor==='rgb(15, 22, 38)'"));
   await A.print(`${PR}/11-ajustes-escuro.png`);
   await A.ir(URL0 + "#/inicio", 1500); await A.print(`${PR}/12-inicio-escuro.png`);
   await A.ir(URL0 + "#/chat/" + chat1, 1500); await A.print(`${PR}/13-chat-escuro.png`);
-  await A.ir(URL0 + "#/ajustes", 1000); await A.tocarEm("[data-a=tema][data-k=sistema]"); await A.tema("dark"); await sleep(300);
+  await A.ir(URL0 + "#/aparencia", 1000); await A.tocarEm("[data-a=tema][data-v=sistema]"); await A.tema("dark"); await sleep(300);
   ok("Sistema escuro é seguido", await A.ev("getComputedStyle(document.body).backgroundColor==='rgb(15, 22, 38)'"));
   await A.tema("light"); await sleep(300); ok("Sistema claro é seguido", await A.ev("getComputedStyle(document.body).backgroundColor==='rgb(244, 247, 253)'"));
 
@@ -292,7 +292,7 @@ try {
   await B.esperar("location.hash.startsWith('#/post/')", 10000);
   await A.ir(URL0 + "#/grupo/" + grupoId, 1500); await A.esperar("document.body.innerText.includes('Recado do Bruno no grupo')", 6000);
   await sim(A); await marcar(A, ".post", "Recado do Bruno", "pB"); await A.tocarEm("[data-teste=pB] [data-a=menuPost]");
-  ok("admin do grupo vê “Apagar post (admin)” no post de outra pessoa", await opcao(A, "Apagar post (admin)"));
+  ok("admin do grupo vê “Excluir post (admin)” no post de outra pessoa", await opcao(A, "Excluir post (admin)"));
   ok("admin apaga o post do grupo", await A.esperar("!document.body.innerText.includes('Recado do Bruno no grupo')", 8000));
   await A.ir(URL0 + "#/grupo/" + grupoId, 1500); ok("post apagado não volta", !(await A.ev("document.body.innerText.includes('Recado do Bruno no grupo')")));
   await A.tocarEm("[data-a=sairGrupo]"); await opcao(A, "Editar grupo"); await A.esperar("location.hash.endsWith('/editar')");

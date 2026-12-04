@@ -26,7 +26,6 @@ function sql(q, claims) {
   const pre = claims ? `set local role authenticated; select set_config('request.jwt.claims', ${lit(JSON.stringify(claims))}, true);` : "";
   return new Promise((ok, falha) => execFile("psql", [`${PGURL}/${BANCO}`, "-qAt", "-v", "ON_ERROR_STOP=1", "-c", `begin; ${pre} ${q}; commit;`], (e, out, err) => (e ? falha(new Error(err.split("\n").find((l) => l.includes("ERROR")) || err)) : ok(out.trim()))));
 }
-const hash = (s) => crypto.createHash("sha256").update("sal:" + s).digest("hex");
 
 const refresh = new Map(); // token -> user id
 async function usuario(id) { const r = await sql(`select row_to_json(u) from (select id, email, raw_user_meta_data from auth.users where id = ${lit(id)}) u`); return r ? JSON.parse(r) : null; }
@@ -47,13 +46,13 @@ async function auth(req, res, rota, url) {
     if (!b.email || !b.password || b.password.length < 6) return erroAuth(res, 422, "weak_password", "Password should be at least 6 characters.");
     if (await sql(`select 1 from auth.users where email = ${lit(b.email.toLowerCase())}`)) return erroAuth(res, 422, "user_already_exists", "User already registered");
     const id = crypto.randomUUID();
-    await sql(`insert into auth.users (id, email, encrypted_password, raw_user_meta_data) values (${lit(id)}, ${lit(b.email.toLowerCase())}, ${lit(hash(b.password))}, ${lit(JSON.stringify(b.data || {}))}::jsonb)`);
+    await sql(`insert into auth.users (id, email, encrypted_password, raw_user_meta_data) values (${lit(id)}, ${lit(b.email.toLowerCase())}, crypt(${lit(b.password)}, gen_salt('bf', 6)), ${lit(JSON.stringify(b.data || {}))}::jsonb)`);
     return json(res, 200, sessao(await usuario(id)));
   }
   if (rota === "/token") {
     const g = url.searchParams.get("grant_type");
     if (g === "password") {
-      const id = await sql(`select id from auth.users where email = ${lit((b.email || "").toLowerCase())} and encrypted_password = ${lit(hash(b.password || ""))}`);
+      const id = await sql(`select id from auth.users where email = ${lit((b.email || "").toLowerCase())} and encrypted_password = crypt(${lit(b.password || "")}, encrypted_password)`);
       if (!id) return erroAuth(res, 400, "invalid_credentials", "Invalid login credentials");
       return json(res, 200, sessao(await usuario(id)));
     }
@@ -62,7 +61,7 @@ async function auth(req, res, rota, url) {
   const c = claimsDe(req);
   if (rota === "/user") {
     if (!c?.sub) return erroAuth(res, 401, "bad_jwt", "invalid JWT");
-    if (req.method === "PUT" && b.password) await sql(`update auth.users set encrypted_password = ${lit(hash(b.password))} where id = ${lit(c.sub)}`);
+    if (req.method === "PUT" && b.password) await sql(`update auth.users set encrypted_password = crypt(${lit(b.password)}, gen_salt('bf', 6)) where id = ${lit(c.sub)}`);
     return json(res, 200, sessao(await usuario(c.sub)).user);
   }
   if (rota === "/logout") { res.writeHead(204); return res.end(); }

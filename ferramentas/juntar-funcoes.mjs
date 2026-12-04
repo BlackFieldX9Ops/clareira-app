@@ -3,7 +3,7 @@
 import fs from "node:fs"; import path from "node:path";
 const raiz = path.join(path.dirname(new URL(import.meta.url).pathname), "../supabase/functions");
 const saida = path.join(raiz, "painel"); fs.mkdirSync(saida, { recursive: true });
-for (const nome of ["enviar-push", "alerta-moderacao", "transcrever"]) {
+for (const nome of ["enviar-push", "alerta-moderacao", "transcrever", "excluir-contas"]) {
   const vistos = new Set(), externos = new Map(), partes = [];
   const incluir = (arq) => {
     arq = path.resolve(arq); if (vistos.has(arq)) return; vistos.add(arq);
