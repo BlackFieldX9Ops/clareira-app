@@ -1,7 +1,7 @@
 {
   "name": "clareira-app",
   "private": true,
-  "version": "0.1.0",
+  "version": "0.6.0",
   "type": "module",
   "description": "Clareira — rede social brasileira para encontrar, conversar e postar fotos, vídeos e áudios.",
   "scripts": {
@@ -23,9 +23,12 @@
     "@capacitor/app": "^8.1.2",
     "@capacitor/browser": "^8.0.5",
     "@capacitor/core": "^8.6.3",
+    "@capacitor/haptics": "^8.0.2",
     "@capacitor/push-notifications": "^8.1.3",
     "@capacitor/splash-screen": "^8.0.2",
-    "@supabase/supabase-js": "^2.119.2"
+    "@supabase/supabase-js": "^2.119.2",
+    "jsqr": "^1.4.0",
+    "qrcode-generator": "^2.0.4"
   },
   "devDependencies": {
     "@capacitor/cli": "^8.6.3",

@@ -1,6 +1,6 @@
 # Clareira: o que já foi feito e o que falta
 
-*Atualizado em 29/11/2026, 11:34 (horário de Brasília). Este arquivo é atualizado a cada etapa.*
+*Atualizado em 04/12/2026 (horário de Brasília). Este arquivo é atualizado a cada etapa.*
 
 App no ar: https://blackfieldx9ops.github.io/clareira-app/ · Repositório: https://github.com/BlackFieldX9Ops/clareira-app
 
@@ -80,6 +80,19 @@ App no ar: https://blackfieldx9ops.github.io/clareira-app/ · Repositório: http
 - Abertura de 2 segundos.
 - **APK 0.5.0** (versionCode 5).
 
+### v0.6: guia de Configurações do Carlos (no ar desde 04/12; APK 0.6)
+- **Configurações novas**: seu nome no topo abre Editar perfil; blocos Sua conta · Quem pode ver · O que você vê · Como você usa · Mais info · Entrar; rodapé com modo (demonstração/conectado) e versão. Sem animação ao tocar.
+- **Sua conta**: perfil profissional (cargo, empresa, competências, experiência, formação) na aba **Sobre** e capa; Informações da conta (só leitura); Senha e segurança (senha atual, mínimo 8, botão só libera certo, dicas); **Conexões** (amizade dos dois lados, Aceitar/Recusar, ícone de pessoas ao lado de Mensagem); Salvos.
+- **Quem pode ver**: mensagens (Todos/Só conexões/Ninguém), comentar (Todos/Só conexões), permitir compartilhamento, aparecer na pesquisa, ocultar curtidas, público do post (Qualquer pessoa/Só conexões); **Melhores amigos** (⭐, busca, anel verde nos Clarões); contas bloqueadas. Tudo garantido pelo banco (RLS).
+- **O que você vê**: conteúdo sensível (Mostrar/Desfocar/Ocultar); contas silenciadas (Reativar); Seu tempo na Clareira (gráfico da semana, média, lembrete de pausa, dicas).
+- **Como você usa**: Aparência (Claro/Escuro/Automático + 6 cores, prévia na hora); Notificações por tipo (sininho e push) e filtros na tela de Notificações; Toques e vibração (toque duplo curte com coração); Câmera (grade, espelho, 1080p, pinça = zoom, toque duplo troca); Reprodução e dados (automático, sem som, segurar = som, **Economia de dados**); **Idioma** Português/English/Español, na hora, o app todo.
+- **Mais info**: Central de ajuda (perguntas frequentes), Termos e Política (LGPD) completos; cadastro só 18+ com data de nascimento e aceite gravado com data e hora.
+- **Entrar**: Sair com confirmação; entrar com **@usuário ou e-mail**; **Excluir conta em 30 dias** (Cancelar exclusão / Esperar os 30 dias / Excluir agora).
+- **Outros lugares**: ⋯ do perfil (Compartilhar com link e QR, leitor de QR em Buscar, Melhores amigos, Silenciar, Bloquear, Denunciar anônimo); ao postar (Público, Desativar comentários, Conteúdo sensível); Clarão para Melhores amigos; ⋯ do seu post (Fixar até 3, Editar legenda, Excluir); ⋯ do seu Clarão (quem viu e reagiu, Apagar); respostas e curtidas em comentários; menções.
+- **Banco**: migração 8 (`supabase/migrations/20261204000008_configuracoes_v06.sql`, também em `supabase/v06-em-partes/parte-7-configuracoes.sql`): **rodada** em 04/12 (conferido só lendo).
+- **Testes** (04/12, todos passando): banco 317; demonstração: app 124, v0.4 35, v0.5, áudio, **v0.6 69**; Supabase local: v0.6 65 e as suítes antigas; Edge Functions 6.
+- Prints 390×844: `/workspace/clareira/prints-v06/`.
+
 ---
 
 ## 🔧 Em andamento
@@ -88,7 +101,8 @@ App no ar: https://blackfieldx9ops.github.io/clareira-app/ · Repositório: http
 ---
 
 ## ⏳ Esperando o Carlos (passo a passo em `docs/GUIA-CONFIGURAR-PELO-CELULAR.md`)
-1. Banco: **nada pendente** (migrações 6 e 7 rodadas).
+1. **Banco**: migração 8 rodada. Conferir se o **pg_cron** está ligado (Database › Extensions) e se existe a tarefa `clareira-excluir-contas` (Integrations › Cron). Se não existir, ligar o pg_cron e rodar a `parte-7` de novo. Essa tarefa faz a exclusão definitiva depois de 30 dias.
+   - Opcional: publicar a Edge Function `excluir-contas` (apaga também as fotos e vídeos do Storage) e agendá-la todo dia às 02:30 UTC em Integrations › Cron, com o cabeçalho `x-webhook-secret`.
    - Se um dia precisar montar o banco do zero pelo celular e o `setup-completo.sql` (327 KB) não couber, use as partes de `supabase/v05-em-partes/` (veja o `LEIA-ME.md` de lá).
 2. **Entrar com Google**: Google Cloud + Supabase.
 3. **Push**:
@@ -98,7 +112,7 @@ App no ar: https://blackfieldx9ops.github.io/clareira-app/ · Repositório: http
 4. **Alerta por e-mail** para a moderação: conta Resend e Edge Function `alerta-moderacao`.
 5. **Domínio e e-mail próprios** (opcional, custa cerca de R$ 40/ano): registro.br, Resend, SMTP no Supabase, domínio no GitHub Pages.
 
-## 📋 Fila (depois da v0.5)
+## 📋 Fila (depois da v0.6)
 - **Encontros**:
   - fotos depois do evento;
   - convidar grupo inteiro;
@@ -108,7 +122,7 @@ App no ar: https://blackfieldx9ops.github.io/clareira-app/ · Repositório: http
 - Lives.
 - "Online agora".
 - Ligar a transcrição de áudio pelo servidor (opcional): a Edge Function `transcrever` está pronta; falta um serviço compatível com Whisper e publicar com `VITE_TRANSCRICAO=1`.
-- **Fora por enquanto**: Vitrine e modo economia de dados.
+- **Fora por enquanto**: Vitrine.
 
 ---
 
@@ -116,7 +130,7 @@ App no ar: https://blackfieldx9ops.github.io/clareira-app/ · Repositório: http
 - **Código**: `/workspace/clareira/app` (branch `main`), remoto `BlackFieldX9Ops/clareira-app`.
   - A build `--mode demo` é sempre demonstração, mesmo se o ambiente tiver as variáveis do Supabase.
   - O segundo executor (visual) trabalha em `/workspace/clareira/app-visual`, branch `visual`.
-- **Anotações**: `/workspace/clareira/notas/v04-progresso.md`.
+- **Anotações**: `/workspace/clareira/notas/` (v04, v05, v06).
 - **Prints e APKs**: `/workspace/clareira/prints-v04/` e `/workspace/clareira/apk/`.
 - **Testes**:
   - `npm run teste:rls`: banco local com as regras de segurança.
@@ -125,13 +139,15 @@ App no ar: https://blackfieldx9ops.github.io/clareira-app/ · Repositório: http
     - `node ferramentas/testar-v04.mjs http://127.0.0.1:4173/`
     - `node ferramentas/testar-audio.mjs`
     - `node ferramentas/testar-visual.mjs http://127.0.0.1:4173/` e `node ferramentas/testar-v05.mjs http://127.0.0.1:4173/`
+    - `node ferramentas/testar-v06.mjs http://127.0.0.1:4173/` (também roda no Supabase local)
   - Supabase local: `npm run teste:e2e`. Build com `VITE_SUPABASE_URL=http://127.0.0.1:54321` e depois os testes com `--separar`.
   - Edge Functions: `deno test -A --config supabase/functions/deno.json supabase/functions/testes/`.
   - **Nunca** rodar testes contra o Supabase de verdade: eles criam contas. Os testes se recusam a rodar contra `*.supabase.co`.
 - **Regra do banco**:
   - toda mudança vira uma migração nova e idempotente em `supabase/migrations/`;
   - depois, `npm run banco:setup` regenera o `setup-completo.sql`;
-  - e `node ferramentas/gerar-sql-partes.mjs` regenera as partes de `supabase/v05-em-partes/` (plano B para o celular);
+  - e `node ferramentas/gerar-sql-partes.mjs` regenera as partes de `supabase/v05-em-partes/` (plano B para o celular); a `v06-em-partes/parte-7` é a migração 8 com um cabeçalho;
+  - textos de outros idiomas: `node ferramentas/extrair-textos.mjs` e `node ferramentas/gerar-idiomas.mjs` (geram `src/i18n/en.js` e `es.js`; as traduções ficam em `/workspace/clareira/notas/i18n/`);
   - o SQL é **publicado sozinho e antes** do app;
   - o Carlos roda no SQL Editor;
   - o app só vai ao ar depois que o banco ao vivo tem as tabelas novas. Isso é conferido só lendo, sem criar dados.

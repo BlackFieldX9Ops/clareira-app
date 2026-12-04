@@ -24,26 +24,26 @@ try {
 
   await A.ir(URL0 + "#/ajustes", 1200);
   ok("busca de ajustes aparece no topo", await A.ev("!!document.querySelector('#ajBusca')"));
-  ok("seções agrupadas (Conta, Privacidade, Notificações, Aparência, Conversas, Armazenamento, Ajuda)", await A.ev("[...document.querySelectorAll('.aj-sec h2')].map(h=>h.textContent.replace(/\\s+/g,' ').trim()).join('|').includes('Conta') && ['Privacidade e segurança','Notificações','Aparência','Conversas','Armazenamento e dados','Ajuda e sobre'].every(s=>[...document.querySelectorAll('.aj-sec h2')].some(h=>h.textContent.includes(s)))"));
-  ok("atalhos antigos continuam na tela principal", await A.ev("!!document.querySelector('a[href=\"#/nova-senha\"]') && !!document.querySelector('[data-a=tema][data-k=escuro]') && !!document.querySelector('a[href=\"#/bloqueados\"]') && !!document.querySelector('[data-a=sair]')"));
+  ok("seções agrupadas (Sua conta, Quem pode ver, O que você vê, Como você usa, Mais info, Entrar)", await A.ev("['Sua conta','Quem pode ver','O que você vê','Como você usa','Mais info','Entrar'].every(s=>[...document.querySelectorAll('.aj-sec h2')].some(h=>h.textContent.trim()===s))"));
+  ok("atalhos da tela principal (senha, aparência, bloqueados, sair)", await A.ev("!!document.querySelector('a[href=\"#/senha-seguranca\"]') && !!document.querySelector('a[href=\"#/aparencia\"]') && !!document.querySelector('a[href=\"#/bloqueados\"]') && !!document.querySelector('[data-a=sair]')"));
   await A.print(`${PR}/01-ajustes-claro.png`);
 
   await A.digitar("#ajBusca", "senha"); await sleep(300);
-  ok("busca por “senha” esconde outras seções e mantém E-mail e senha", await A.ev("document.querySelector('a[href=\"#/nova-senha\"]') && !document.querySelector('a[href=\"#/nova-senha\"]').hidden && document.querySelector('.aj-bloco:not([hidden])') && [...document.querySelectorAll('.aj-bloco')].filter(b=>!b.hidden).length < [...document.querySelectorAll('.aj-bloco')].length"));
+  ok("busca por “senha” esconde outras seções e mantém Senha e segurança", await A.ev("document.querySelector('a[href=\"#/senha-seguranca\"]') && !document.querySelector('a[href=\"#/senha-seguranca\"]').hidden && document.querySelector('.aj-bloco:not([hidden])') && [...document.querySelectorAll('.aj-bloco')].filter(b=>!b.hidden).length < [...document.querySelectorAll('.aj-bloco')].length"));
   await A.print(`${PR}/02-ajustes-busca.png`);
   await A.ev("document.querySelector('#ajBusca').value=''; document.querySelector('#ajBusca').dispatchEvent(new Event('input',{bubbles:true}))");
 
-  await A.tocarEm("[data-a=tema][data-k=escuro]");
+  await A.ir(URL0 + "#/aparencia", 900); await A.tocarEm("[data-a=tema][data-v=escuro]");
   ok("tema escuro aplica o fundo #0F1626", await A.esperar("getComputedStyle(document.body).backgroundColor==='rgb(15, 22, 38)'"));
   await A.print(`${PR}/03-ajustes-escuro.png`);
-  await A.tocarEm("[data-a=tema][data-k=claro]");
+  await A.tocarEm("[data-a=tema][data-v=claro]");
   ok("tema claro volta", await A.esperar("getComputedStyle(document.body).backgroundColor==='rgb(244, 247, 253)'"));
 
-  await A.tocarEm('a[href="#/ajustes-conversas"]');
-  ok("Conversas abre com seta de voltar e opções de mensagem", await A.esperar("location.hash==='#/ajustes-conversas' && !!document.querySelector('.topo [data-voltar]') && !!document.querySelector('[data-a=opcao][data-k=quem_mensagem]')"));
-  await A.print(`${PR}/04-ajustes-conversas.png`);
+  await A.ir(URL0 + "#/ajustes", 900); await A.tocarEm('a[href="#/privacidade"]');
+  ok("Privacidade abre com seta de voltar e opções de mensagem (antes em Conversas)", await A.esperar("location.hash==='#/privacidade' && !!document.querySelector('.topo [data-voltar]') && !!document.querySelector('[data-a=opcao][data-k=quem_mensagem]')"));
+  await A.print(`${PR}/04-ajustes-privacidade.png`);
   await A.tocarEm(".topo [data-voltar]");
-  ok("seta de Conversas volta para Ajustes", await A.esperar("location.hash==='#/ajustes'"));
+  ok("seta de Privacidade volta para Configurações", await A.esperar("location.hash==='#/ajustes'"));
 
   await A.tocarEm('a[href="#/ajustes-dados"]');
   ok("Armazenamento abre com seta e botão de limpar cache", await A.esperar("location.hash==='#/ajustes-dados' && !!document.querySelector('.topo [data-voltar]') && !!document.querySelector('[data-a=limparCache]')"));
