@@ -4,6 +4,7 @@ import { $, $$, icon, av, esc, tempo, linkify, midiaHTML, marca, vazio, toast, f
 import { render, voltar } from "../main.js";
 import { faixaClaroes } from "./claroes.js";
 import { denunciar } from "./seguranca.js";
+import { sensivelHTML, vibrar } from "../v06.js";
 import { selo, enqueteHTML, botaoTextoHTML, cabecalhoCidade, carregarEscopo, escopoSalvo, salvarEscopo, trocarMinhaCidade } from "../v05.js";
 
 let filtro = "tudo";
@@ -17,23 +18,26 @@ document.addEventListener("scroll", (e) => {
   box.querySelector(".car-cont").textContent = `${i + 1}/${n}`; box.querySelectorAll(".car-pontos i").forEach((d, k) => d.classList.toggle("on", k === i));
 }, true);
 export function postHTML(p, { detalhe = false, adm = false } = {}) {
-  const eu = api.eu();
+  const eu = api.eu(), meu = p.autor.id === eu?.id, compart = meu || p.pode_compartilhar !== false;
+  const midia = p.extras?.length ? carrossel(p) : p.midia_url ? `<div class="post-m ${p.midia_tipo === "audio" ? "audio" : ""}">${midiaHTML(p.midia_tipo, p.midia_url, p.legenda)}</div>` : "";
+  const legenda = p.legenda ? `<p class="post-t">${linkify(p.legenda)}</p>` : "";
   return `<article class="post" data-post="${p.id}">
     <div class="post-h"><a href="#/perfil/${esc(p.autor.usuario || p.autor.id)}">${av(p.autor, 38)}</a>
       <div class="quem"><a href="#/perfil/${esc(p.autor.usuario || p.autor.id)}"><b>${esc(p.autor.nome)}</b>${selo(p.autor)}</a>
-        <span>${p.grupo ? `<a class="grp" href="#/grupo/${p.grupo.id}">${esc(p.grupo.nome)}</a> · ` : ""}${tempo(p.criado_em)}${p.cidade_id && !p.grupo ? ` · <span class="cidade-tag" data-cid-tag="${p.cidade_id}"></span>` : ""}</span></div>
-      <button class="ibtn liso" data-a="menuPost" data-id="${p.id}" data-meu="${p.autor.id === eu?.id ? 1 : ""}" data-adm="${adm || eu?.moderador ? 1 : ""}" aria-label="Mais opções">${icon("more")}</button></div>
+        <span>${p.grupo ? `<a class="grp" href="#/grupo/${p.grupo.id}">${esc(p.grupo.nome)}</a> · ` : ""}${tempo(p.criado_em)}${p.editado ? " · <span>editado</span>" : ""}${p.publico === "conexoes" ? ` · <span class="post-sel" title="Só conexões">${icon("users")}Só conexões</span>` : ""}${p.cidade_id && !p.grupo ? ` · <span class="cidade-tag" data-cid-tag="${p.cidade_id}"></span>` : ""}</span></div>
+      <button class="ibtn liso" data-a="menuPost" data-id="${p.id}" data-meu="${meu ? 1 : ""}" data-adm="${adm || eu?.moderador ? 1 : ""}" data-fix="${p.fixado ? 1 : ""}" data-coff="${p.comentarios_off ? 1 : ""}" data-sal="${p.salvei ? 1 : ""}" aria-label="Mais opções">${icon("more")}</button></div>
     ${p.oculto ? `<p class="pad"><span class="tag alerta">${icon("eye")}Oculto pela moderação · só o autor e a moderação veem</span></p>` : ""}
-    ${p.legenda ? `<p class="post-t">${linkify(p.legenda)}</p>` : ""}
+    ${midia ? legenda : sensivelHTML(legenda, { meu, sensivel: p.sensivel })}
     ${p.enquete ? enqueteHTML(p.id, p.enquete) : ""}
-    ${p.extras?.length ? carrossel(p) : p.midia_url ? `<div class="post-m ${p.midia_tipo === "audio" ? "audio" : ""}">${midiaHTML(p.midia_tipo, p.midia_url, p.legenda)}</div>` : ""}
+    ${midia ? sensivelHTML(midia, { meu, sensivel: p.sensivel }) : ""}
+    ${meu && p.sensivel ? `<p class="pad dica" style="padding-top:6px">${icon("eye")} Marcado como sensível</p>` : ""}
     ${botaoTextoHTML("post", p, p.autor.id === eu?.id)}
     ${p.marcados?.length ? `<p class="post-marc">${icon("marcado")}com ${p.marcados.map((m) => `<a href="#/perfil/${esc(m.usuario || m.id)}">${esc(m.nome.split(" ")[0])}</a>`).join(", ")}</p>` : ""}
     <div class="post-a">
-      <button class="act ${p.curti ? "on" : ""}" data-a="curtir" data-id="${p.id}" aria-pressed="${p.curti}" aria-label="Curtir">${icon("heart")}<span>${p.curtidas}</span></button>
+      <button class="act ${p.curti ? "on" : ""}" data-a="curtir" data-id="${p.id}" aria-pressed="${p.curti}" aria-label="Curtir">${icon("heart")}<span ${p.curtidas == null ? 'data-oculta="1"' : ""}>${p.curtidas ?? ""}</span></button>
       ${detalhe ? `<span class="act">${icon("comment")}<span>${p.comentarios}</span></span>` : `<a class="act" href="#/post/${p.id}" aria-label="Comentários">${icon("comment")}<span>${p.comentarios}</span></a>`}
-      <button class="act ${p.repostei ? "on rep" : ""}" data-a="repostar" data-id="${p.id}" aria-pressed="${!!p.repostei}" aria-label="Repostar">${icon("repost")}${p.reposts ? `<span>${p.reposts}</span>` : "<span></span>"}</button>
-      <button class="act" data-a="compartilhar" data-id="${p.id}" aria-label="Compartilhar">${icon("send")}</button>
+      ${compart ? `<button class="act ${p.repostei ? "on rep" : ""}" data-a="repostar" data-id="${p.id}" aria-pressed="${!!p.repostei}" aria-label="Repostar">${icon("repost")}${p.reposts ? `<span>${p.reposts}</span>` : "<span></span>"}</button>
+      <button class="act" data-a="compartilhar" data-id="${p.id}" aria-label="Compartilhar">${icon("send")}</button>` : ""}
       <span class="cresce"></span>
       <button class="act ${p.salvei ? "on sal" : ""}" data-a="salvar" data-id="${p.id}" aria-pressed="${!!p.salvei}" aria-label="${p.salvei ? "Tirar dos salvos" : "Salvar"}">${icon("salvar")}</button>
     </div>
@@ -69,32 +73,57 @@ export async function telaInicio() {
 }
 
 export async function telaPost({ id }) {
-  const [p, coms] = await Promise.all([api.post(id), api.comentarios(id)]);
+  const [p, coms, pode] = await Promise.all([api.post(id), api.comentarios(id), api.possoComentar ? api.possoComentar(id).catch(() => "ok") : "ok"]);
   if (!p) return { html: `${topo("Post", { voltar: "#/inicio" })}${vazio("shield", "Post indisponível", "Ele foi apagado ou você não tem acesso.")}` };
   const eu = api.eu(); const adm = p.grupo ? (await api.grupo(p.grupo.id).catch(() => null))?.papel === "admin" : false;
+  let respondendo = null;
+  const raiz = coms.filter((c) => !c.resposta_a || !coms.some((x) => x.id === c.resposta_a));
+  const filhos = (c) => coms.filter((x) => x.resposta_a === c.id);
+  const podeComentar = pode === "ok";
+  const comHTML = (c, resp) => `<div class="linha ${resp ? "com-resp" : ""}" style="align-items:flex-start;min-height:0" data-com="${c.id}">${av(c.autor, resp ? 28 : 34)}<div class="meio"><div style="background:var(--card);border-radius:16px;padding:8px 12px;box-shadow:var(--sombra)"><b style="font-size:13.5px">${esc(c.autor.nome)}${selo(c.autor)}</b><div class="com-t" style="white-space:pre-wrap;word-break:break-word">${linkify(c.texto)}</div></div>
+      <div class="com-acoes"><span>${tempo(c.criado_em)}${c.oculto ? " · oculto pela moderação" : ""}</span>
+        <button class="${c.curti ? "on" : ""}" data-a="curtirCom" data-id="${c.id}" aria-pressed="${!!c.curti}" aria-label="Curtir comentário">${icon("heart")}<span>${c.curtidas || ""}</span></button>
+        ${podeComentar ? `<button data-a="responder" data-id="${resp ? c.resposta_a : c.id}" data-nome="${esc(c.autor.usuario || c.autor.nome)}">Responder</button>` : ""}
+        <button data-a="menuCom" data-id="${c.id}" data-meu="${c.autor.id === eu?.id ? 1 : ""}" aria-label="Opções do comentário">mais</button></div></div></div>`;
+  const aviso = { desligados: "Os comentários estão desativados neste post.", conexoes: "Só conexões podem comentar.", seguidos: "Só quem é seguido pelo autor pode comentar.", bloqueio: "Você não pode comentar aqui." }[pode];
   return { nav: "inicio", semBarra: true, html: `${topo("Post", { voltar: "#/inicio" })}${postHTML(p, { detalhe: true, adm })}
     <div class="sec"><h2>Comentários (${coms.length})</h2></div>
-    <div id="coms">${coms.map((c) => `<div class="linha" style="align-items:flex-start;min-height:0">${av(c.autor, 34)}<div class="meio"><div style="background:var(--card);border-radius:16px;padding:8px 12px;box-shadow:var(--sombra)"><b style="font-size:13.5px">${esc(c.autor.nome)}${selo(c.autor)}</b><div style="white-space:pre-wrap;word-break:break-word">${linkify(c.texto)}</div></div>
-      <small style="margin-top:4px">${tempo(c.criado_em)}${c.oculto ? " · oculto pela moderação" : ""} · <a data-a="menuCom" data-id="${c.id}" data-meu="${c.autor.id === eu?.id ? 1 : ""}" href="#" aria-label="Opções do comentário">mais</a></small></div></div>`).join("") || `<p class="dica pad" style="padding-bottom:12px">Seja a primeira pessoa a comentar.</p>`}</div>
+    <div id="coms">${raiz.map((c) => comHTML(c, false) + filhos(c).map((r) => comHTML(r, true)).join("")).join("") || (podeComentar ? `<p class="dica pad" style="padding-bottom:12px">Seja a primeira pessoa a comentar.</p>` : "")}</div>
+    ${podeComentar ? `<div class="respondendo" id="respInfo" hidden><span></span><button type="button" class="link-azul" data-a="pararResp">Cancelar</button></div>
     <form class="compor" data-a="comentar">${av(eu, 38)}<textarea id="cmt" name="texto" rows="1" maxlength="1000" placeholder="Escreva um comentário…" aria-label="Comentário"></textarea>
-      <button class="ibtn enviar" type="submit" aria-label="Enviar comentário">${icon("send")}</button></form>`,
+      <button class="ibtn enviar" type="submit" aria-label="Enviar comentário">${icon("send")}</button></form>` : `<div class="com-fechado">${icon("lock")}<span>${aviso}</span></div>`}`,
     acoes: {
-      comentar: async (f) => { const t = f.texto.value.trim(); if (!t) return; f.querySelector("button").disabled = true; await api.comentar(id, t); render(); },
+      comentar: async (f) => { const t = f.texto.value.trim(); if (!t) return; f.querySelector("button").disabled = true;
+        try { await api.comentar(id, t, respondendo); } catch (e) { f.querySelector("button").disabled = false; throw e; } render(); },
+      responder: (el) => { respondendo = el.dataset.id; const r = $("#respInfo"); r.hidden = false; r.querySelector("span").textContent = `Respondendo a @${el.dataset.nome}`;
+        const c = $("#cmt"); if (!c.value.startsWith("@")) c.value = `@${el.dataset.nome} `; c.focus(); },
+      pararResp: () => { respondendo = null; $("#respInfo").hidden = true; const c = $("#cmt"); c.value = c.value.replace(/^@\S+\s/, ""); },
+      curtirCom: async (el) => { const on = !el.classList.contains("on"), n = el.querySelector("span"); el.classList.toggle("on", on); el.setAttribute("aria-pressed", on); n.textContent = Math.max(0, (+n.textContent || 0) + (on ? 1 : -1)) || "";
+        try { await api.curtirComentario(el.dataset.id, on); } catch (e) { el.classList.toggle("on", !on); n.textContent = Math.max(0, (+n.textContent || 0) + (on ? -1 : 1)) || ""; throw e; } },
       menuCom: (el) => {
         const cid = el.dataset.id, pode = el.dataset.meu || p.autor.id === eu?.id || eu?.moderador || adm, itens = [];
         if (pode) itens.push({ ic: "trash", t: "Apagar comentário", f: async () => { await api.apagarComentario(cid); toast("Comentário apagado"); render(); } });
-        if (!el.dataset.meu) itens.push({ ic: "flag", t: "Denunciar comentário", d: "A moderação vai analisar", f: () => denunciar("comentario", cid) });
+        if (!el.dataset.meu) itens.push({ ic: "flag", t: "Denunciar comentário", d: "Anônimo · a moderação vai analisar", f: () => denunciar("comentario", cid) });
         folhaOpcoes("Comentário", itens);
       },
     } };
 }
 
+export async function telaEditarLegenda({ id }) {
+  const p = await api.post(id);
+  if (!p || p.autor.id !== api.eu()?.id) return { html: `${topo("Editar legenda", { voltar: "#/inicio" })}${vazio("shield", "Só quem postou edita", "Este post não é seu ou não existe mais.")}` };
+  return { nav: "inicio", semBarra: true, html: `${topo("Editar legenda", { voltar: `#/post/${id}`, acoes: `<button class="btn sm" form="formLeg" type="submit">Salvar</button>` })}
+    <form class="form" id="formLeg" data-a="salvarLeg" style="padding:14px"><textarea class="entrada" name="legenda" rows="6" maxlength="2200" placeholder="Escreva uma legenda…">${esc(p.legenda || "")}</textarea>
+    <p class="dica">O post mostra “editado” depois da mudança.</p><p class="erro" role="alert"></p></form>`,
+    acoes: { salvarLeg: async (f) => { try { await api.editarLegenda(id, f.legenda.value.trim()); toast("Legenda atualizada"); voltar(`#/post/${id}`); } catch (e) { f.querySelector(".erro").textContent = e.message; } } } };
+}
+
 // ---------- ações dos posts (valem em qualquer tela que mostra posts) ----------
 export const acoes = {
   curtir: async (el) => {
-    const on = !el.classList.contains("on"), n = el.querySelector("span");
-    el.classList.toggle("on", on); el.setAttribute("aria-pressed", on); n.textContent = +n.textContent + (on ? 1 : -1);
-    try { await api.curtir(el.dataset.id, on); } catch (e) { el.classList.toggle("on", !on); n.textContent = +n.textContent + (on ? -1 : 1); throw e; }
+    const on = !el.classList.contains("on"), n = el.querySelector("span"), conta = !n.dataset.oculta; // curtidas ocultas: não mostra número
+    el.classList.toggle("on", on); el.setAttribute("aria-pressed", on); if (conta) n.textContent = +n.textContent + (on ? 1 : -1);
+    try { await api.curtir(el.dataset.id, on); } catch (e) { el.classList.toggle("on", !on); if (conta) n.textContent = +n.textContent + (on ? -1 : 1); throw e; }
   },
   salvar: async (el) => {
     const on = !el.classList.contains("on"); el.classList.toggle("on", on); el.classList.toggle("sal", on); el.setAttribute("aria-pressed", on);
@@ -111,9 +140,17 @@ export const acoes = {
     try { await navigator.clipboard.writeText(url); toast("Link copiado"); } catch { toast(url); }
   },
   menuPost: (el) => {
-    const id = el.dataset.id, itens = [{ ic: "link", t: "Copiar link", f: () => acoes.compartilhar(el) }];
-    if (el.dataset.meu || el.dataset.adm) itens.push({ ic: "trash", t: el.dataset.meu ? "Apagar post" : "Apagar post (admin)", d: "Não dá para desfazer", f: async () => { if (!confirm("Apagar este post?")) return; await api.apagarPost(id); toast("Post apagado"); $(`[data-post="${id}"]`)?.remove(); if (location.hash.startsWith("#/post/")) voltar(); } });
-    if (!el.dataset.meu) itens.push({ ic: "flag", t: "Denunciar post", d: "A moderação vai analisar", f: () => denunciar("post", id) });
+    const id = el.dataset.id, meu = !!el.dataset.meu, itens = [];
+    const sal = $(`[data-post="${id}"] [data-a="salvar"]`);
+    itens.push({ ic: "salvar", t: el.dataset.sal || sal?.classList.contains("on") ? "Tirar dos salvos" : "Salvar", d: "Só você vê seus salvos", f: async () => { if (sal) return acoes.salvar(sal); const on = !el.dataset.sal; await api.salvarPost(id, on); el.dataset.sal = on ? 1 : ""; toast(on ? "Salvo · veja em Perfil › Salvos" : "Tirado dos salvos"); } });
+    if (meu) {
+      itens.push({ ic: "pin", t: el.dataset.fix ? "Desafixar do perfil" : "Fixar no perfil", d: "Até 3 posts no topo do seu perfil", f: async () => { const on = !el.dataset.fix; await api.fixarPost(id, on); toast(on ? "Fixado no topo do seu perfil" : "Desafixado"); render(); } });
+      itens.push({ ic: "edit", t: "Editar legenda", f: () => (location.hash = `#/editar-legenda/${id}`) });
+      itens.push({ ic: "comment", t: el.dataset.coff ? "Ativar comentários" : "Desativar comentários", d: el.dataset.coff ? "As pessoas voltam a poder comentar" : "Os comentários que já existem continuam visíveis", f: async () => { const off = !el.dataset.coff; await api.alternarComentarios(id, off); toast(off ? "Comentários desativados" : "Comentários ativados"); render(); } });
+    }
+    itens.push({ ic: "link", t: "Copiar link", f: () => acoes.compartilhar(el) });
+    if (el.dataset.meu || el.dataset.adm) itens.push({ ic: "trash", t: el.dataset.meu ? "Excluir" : "Excluir post (admin)", d: "Não dá para desfazer", f: async () => { if (!confirm("Excluir este post?")) return; await api.apagarPost(id); toast("Post excluído"); $(`[data-post="${id}"]`)?.remove(); if (location.hash.startsWith("#/post/")) voltar(); } });
+    if (!el.dataset.meu) itens.push({ ic: "flag", t: "Denunciar post", d: "Anônimo · a moderação vai analisar", f: () => denunciar("post", id) });
     folhaOpcoes("Post", itens);
   },
   tocarAudio: (el) => {

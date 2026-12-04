@@ -34,7 +34,7 @@ export function entrar() {
   return { semBarra: true, html: `<header class="topo"><a class="ibtn liso" href="#/boas-vindas" data-voltar aria-label="Voltar">${icon("back")}</a></header>
     <form class="auth" data-a="entrar" novalidate>${marca()}
       <h2 style="font-size:24px;font-weight:800">Entrar</h2>${avisoDemo()}
-      <label class="campo"><span>E-mail</span><input class="entrada" name="email" type="email" autocomplete="email" inputmode="email" required placeholder="voce@email.com"></label>
+      <label class="campo"><span>E-mail ou usuário</span><input class="entrada" name="email" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="voce@email.com ou seu.usuario"></label>
       <label class="campo"><span>Senha</span><input class="entrada" name="senha" type="password" autocomplete="current-password" required minlength="6" placeholder="Sua senha"></label>
       <p class="erro" role="alert"></p>
       <button class="btn bloco" type="submit">Entrar</button>
@@ -44,7 +44,9 @@ export function entrar() {
     </form>`,
     depois: mostrarGoogle,
     acoes: { google: entrarGoogle, entrar: (f) => enviar(f, async () => {
-      const d = new FormData(f); await api.entrar({ email: String(d.get("email")).trim(), senha: String(d.get("senha")) });
+      const d = new FormData(f); const id = String(d.get("email")).trim().replace(/^@/, "");
+      if (!id) throw new Error("Digite seu e-mail ou nome de usuário."); if (!String(d.get("senha"))) throw new Error("Digite sua senha.");
+      await api.entrar({ email: id.includes("@") ? id : id.toLowerCase(), senha: String(d.get("senha")) });
       await aoEntrar(); trocar("#/inicio");
     }) } };
 }
@@ -57,23 +59,31 @@ export function cadastrar() {
       <label class="campo"><span>Nome de usuário</span><input class="entrada" name="usuario" autocomplete="username" autocapitalize="none" required maxlength="30" pattern="[a-z0-9_.]{3,30}" placeholder="ex.: maria.silva"></label>
       ${campoCidadeHTML({ rotulo: "Sua cidade (opcional)", vazio: "Escolher cidade", nenhuma: "Prefiro não dizer" })}
       <label class="campo"><span>E-mail</span><input class="entrada" name="email" type="email" autocomplete="email" inputmode="email" required placeholder="voce@email.com"></label>
-      <label class="campo"><span>Senha</span><input class="entrada" name="senha" type="password" autocomplete="new-password" required minlength="6" placeholder="Pelo menos 6 caracteres"></label>
+      <label class="campo"><span>Senha</span><input class="entrada" name="senha" type="password" autocomplete="new-password" required minlength="8" placeholder="Pelo menos 8 caracteres"></label>
+      <label class="campo"><span>Data de nascimento</span><input class="entrada" name="nascimento" type="date" required min="1900-01-01" max="${maxNasc()}"><small class="dica">A Clareira é só para maiores de 18 anos. Não aparece no seu perfil.</small></label>
       <label style="display:flex;gap:10px;align-items:flex-start;font-size:13.5px;color:var(--tinta-2)"><input type="checkbox" name="aceito" required style="margin-top:3px;width:18px;height:18px;accent-color:var(--azul)">
-        <span>Tenho 13 anos ou mais e concordo em usar a Clareira com respeito.</span></label>
+        <span>Tenho 18 anos ou mais e li e aceito os <a href="#/termos" style="color:var(--azul);font-weight:700">Termos de Uso</a> e a <a href="#/politica-privacidade" style="color:var(--azul);font-weight:700">Política de Privacidade</a>.</span></label>
       <p class="erro" role="alert"></p>
       <button class="btn bloco" type="submit">Criar conta</button>
       <div class="ou" data-google hidden><span>ou</span></div><button type="button" class="btn google bloco" data-a="google" data-google hidden>${icon("google")}Continuar com Google</button>
       <p class="dica" style="text-align:center">Já tem conta? <a href="#/entrar" style="color:var(--azul);font-weight:700">Entrar</a></p>
     </form>`,
-    depois: mostrarGoogle,
+    depois: (t) => { mostrarGoogle(t); // guarda o que já foi digitado (para ler os Termos e voltar sem perder)
+      const f = t.querySelector("form"); let g = {}; try { g = JSON.parse(sessionStorage.getItem("clareira-cad") || "{}"); } catch { /* nada */ }
+      for (const k of ["nome", "usuario", "email", "nascimento"]) if (g[k] && f[k]) f[k].value = g[k];
+      f.addEventListener("input", () => sessionStorage.setItem("clareira-cad", JSON.stringify({ nome: f.nome.value, usuario: f.usuario.value, email: f.email.value, nascimento: f.nascimento.value }))); },
     acoes: { google: entrarGoogle, cadastrar: (f) => enviar(f, async () => {
       const d = new FormData(f); const nome = String(d.get("nome")).trim(), usuario = String(d.get("usuario")).trim().toLowerCase(), email = String(d.get("email")).trim(), senha = String(d.get("senha"));
       if (!nome) throw new Error("Digite seu nome.");
       if (!/^[a-z0-9_.]{3,30}$/.test(usuario)) throw new Error("Usuário: use 3 a 30 letras minúsculas, números, ponto ou _.");
       if (!/^\S+@\S+\.\S+$/.test(email)) throw new Error("Digite um e-mail válido.");
-      if (senha.length < 6) throw new Error("A senha precisa ter pelo menos 6 caracteres.");
-      if (!d.get("aceito")) throw new Error("Confirme que tem 13 anos ou mais.");
-      const r = await api.cadastrar({ email, senha, nome, usuario, cidadeId: +d.get("cidade_id") || null });
+      if (senha.length < 8) throw new Error("A senha precisa ter pelo menos 8 caracteres.");
+      const nascimento = String(d.get("nascimento") || "");
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(nascimento)) throw new Error("Informe sua data de nascimento.");
+      if (nascimento > maxNasc()) throw new Error("A Clareira é só para maiores de 18 anos.");
+      if (!d.get("aceito")) throw new Error("Para criar a conta, aceite os Termos de Uso e a Política de Privacidade.");
+      const r = await api.cadastrar({ email, senha, nome, usuario, cidadeId: +d.get("cidade_id") || null, nascimento, aceitouTermos: true });
+      sessionStorage.removeItem("clareira-cad");
       if (r.precisaConfirmar) { $("#tela").innerHTML = confirmeEmail(email); return; }
       await api.sessao(); await aoEntrar(); toast("Conta criada! Bem-vinda(o) 💙"); trocar("#/inicio");
     }) } };
@@ -93,4 +103,5 @@ export function novaSenha() {
     <p class="erro" role="alert"></p><button class="btn bloco" type="submit">Salvar senha</button></form>`,
     acoes: { novaSenha: (f) => enviar(f, async () => { const s = String(new FormData(f).get("senha")); if (s.length < 6) throw new Error("A senha precisa ter pelo menos 6 caracteres."); await api.trocarSenha(s); toast("Senha alterada"); voltar("#/ajustes"); }) } };
 }
+export const maxNasc = () => { const d = new Date(); d.setFullYear(d.getFullYear() - 18); return d.toISOString().slice(0, 10); };
 export async function sair() { await api.sair(); aoSair(); trocar("#/boas-vindas"); }
