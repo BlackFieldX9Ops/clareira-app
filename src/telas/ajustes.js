@@ -1,5 +1,6 @@
 // Ajustes extras: notificações, privacidade, sobre/termos/política, excluir conta, conta suspensa (pedido de revisão) e revisões da moderação.
 import { api } from "../api/index.js";
+import { VERSAO } from "./configuracoes.js";
 import { $, icon, av, esc, tempo, toast, topo, vazio, marca } from "../ui.js";
 import { render, voltar, trocar } from "../main.js";
 import { estadoPush, ativarPush, desativarPush } from "../push.js";
@@ -55,7 +56,7 @@ export async function telaPrivacidade() {
 
 export function telaSobre() {
   return { nav: "perfil", semBarra: true, html: `${topo("Sobre a Clareira", { voltar: "#/ajustes" })}
-    <div class="sobre">${marca()}<p>Uma rede social brasileira para fotos, vídeos, áudios, grupos e encontros — em ordem cronológica, sem algoritmo escolhendo por você.</p><small>Versão 0.5 · ${api.modo === "demo" ? "modo demonstração" : "conectado ao servidor"}</small></div>
+    <div class="sobre">${marca()}<p>Uma rede social brasileira para fotos, vídeos, áudios, grupos e encontros — em ordem cronológica, sem algoritmo escolhendo por você.</p><small>Versão ${VERSAO} · ${api.modo === "demo" ? "modo demonstração" : "conectado ao servidor"}</small></div>
     <div class="cartao">${linhaLink("#/termos", "doc", "Termos de uso")}${linhaLink("#/politica-privacidade", "shield", "Política de privacidade")}
       <a class="linha" href="mailto:crms37840@gmail.com?subject=Clareira">${icon("chat")}<span class="meio"><b>Fale com a gente</b><small>Dúvidas, sugestões ou problemas</small></span>${seta()}</a></div>` };
 }

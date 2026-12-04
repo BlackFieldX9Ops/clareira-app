@@ -16,6 +16,9 @@ import * as lampejos from "./telas/lampejos.js";
 import * as encontros from "./telas/encontros.js";
 import * as ajustes from "./telas/ajustes.js";
 import * as v05 from "./v05.js";
+import * as v06 from "./v06.js";
+import * as cfg from "./telas/configuracoes.js";
+import "./i18n.js";
 
 // ---------- tema: segue o sistema; Ajustes pode fixar ----------
 export function aplicarTema() {
@@ -37,7 +40,9 @@ export function telaMae(hash = location.hash) {
   const mapa = { chat: "#/mensagens", "nova-conversa": "#/mensagens", ajustes: "#/perfil", "nova-senha": "#/ajustes", bloqueados: "#/ajustes", moderacao: "#/ajustes",
     "editar-perfil": "#/perfil", "criar-grupo": "#/grupos", entrar: "#/boas-vindas", cadastrar: "#/boas-vindas", recuperar: "#/entrar", gravar: "#/lampejos", "lampejo-novo": "#/gravar",
     painel: "#/perfil", pedidos: "#/perfil", destaque: "#/perfil", encontros: "#/grupos", encontro: "#/encontros", "novo-encontro": "#/encontros",
-    privacidade: "#/ajustes", "ajustes-notificacoes": "#/ajustes", "ajustes-conversas": "#/ajustes", "ajustes-dados": "#/ajustes", sobre: "#/ajustes", termos: "#/sobre", "politica-privacidade": "#/sobre", "excluir-conta": "#/ajustes", revisoes: "#/moderacao", suspensa: "#/inicio" };
+    privacidade: "#/ajustes", "ajustes-notificacoes": "#/ajustes", "ajustes-conversas": "#/ajustes", "ajustes-dados": "#/ajustes", sobre: "#/ajustes", termos: "#/termos-privacidade", "politica-privacidade": "#/termos-privacidade", "excluir-conta": "#/ajustes", revisoes: "#/moderacao", suspensa: "#/inicio",
+    "conta-info": "#/ajustes", "senha-seguranca": "#/ajustes", conexoes: "#/ajustes", "melhores-amigos": "#/ajustes", silenciados: "#/ajustes", "conteudo-sensivel": "#/ajustes", "seu-tempo": "#/ajustes", aparencia: "#/ajustes",
+    toques: "#/ajustes", "ajustes-camera": "#/ajustes", reproducao: "#/ajustes", idioma: "#/ajustes", ajuda: "#/ajustes", "termos-privacidade": "#/ajustes", qr: "#/perfil", "ler-qr": "#/buscar", exclusao: "#/inicio", "confirmar-dados": "#/inicio", "editar-legenda": "#/inicio" };
   if (s[0] === "grupo") return s.length > 2 ? `#/grupo/${s[1]}` : "#/grupos";
   if (s[0] === "perfil" && s.length > 2) return `#/perfil/${s[1]}`;
   if (s[0] === "nova-senha" && !logado) return "#/boas-vindas";
@@ -55,15 +60,19 @@ const ROTAS = [
   ["boas-vindas", conta.boasVindas, { publica: true }], ["entrar", conta.entrar, { publica: true }], ["cadastrar", conta.cadastrar, { publica: true }],
   ["recuperar", conta.recuperar, { publica: true }], ["nova-senha", conta.novaSenha],
   ["inicio", inicio.telaInicio], ["post/:id", inicio.telaPost], ["postar", postar.telaPostar],
-  ["buscar", extras.telaBuscar], ["notificacoes", extras.telaNotificacoes], ["ajustes", extras.telaAjustes],
+  ["buscar", extras.telaBuscar], ["notificacoes", extras.telaNotificacoes], ["ajustes", cfg.telaConfiguracoes],
   ["perfil", perfil.telaPerfil], ["perfil/:u", perfil.telaPerfil], ["perfil/:u/:lista", perfil.telaConexoes], ["editar-perfil", perfil.telaEditar],
   ["grupos", grupos.telaGrupos], ["criar-grupo", grupos.telaCriarGrupo], ["grupo/:id", grupos.telaGrupo], ["grupo/:id/membros", grupos.telaMembros], ["grupo/:id/editar", grupos.telaEditarGrupo],
   ["mensagens", mensagens.telaMensagens], ["nova-conversa", mensagens.telaNovaConversa], ["chat/:id", mensagens.telaChat],
-  ["denunciar/:tipo/:id", seguranca.telaDenunciar], ["bloqueados", seguranca.telaBloqueados], ["moderacao", seguranca.telaModeracao], ["clarao/:autor", claroes.telaClarao],
+  ["denunciar/:tipo/:id", seguranca.telaDenunciar], ["bloqueados", cfg.telaBloqueadas], ["moderacao", seguranca.telaModeracao], ["clarao/:autor", claroes.telaClarao],
   ["painel", perfil.telaPainel], ["pedidos", perfil.telaPedidos], ["destaque/:id", perfil.telaDestaque],
   ["encontros", encontros.telaEncontros], ["encontro/:id", encontros.telaEncontro], ["novo-encontro", encontros.telaNovoEncontro],
-  ["privacidade", ajustes.telaPrivacidade], ["ajustes-notificacoes", ajustes.telaNotificacoesAjustes], ["ajustes-conversas", ajustes.telaConversas], ["ajustes-dados", ajustes.telaDados], ["sobre", ajustes.telaSobre], ["termos", ajustes.telaTermos], ["politica-privacidade", ajustes.telaPolitica],
-  ["excluir-conta", ajustes.telaExcluir], ["revisoes", ajustes.telaRevisoes], ["suspensa", ajustes.telaSuspensa],
+  ["privacidade", cfg.telaPrivacidade], ["ajustes-notificacoes", cfg.telaNotificacoesAjustes], ["ajustes-conversas", cfg.telaPrivacidade], ["ajustes-dados", ajustes.telaDados], ["sobre", ajustes.telaSobre], ["termos", cfg.telaTermos, { livre: true }], ["politica-privacidade", cfg.telaPolitica, { livre: true }],
+  ["excluir-conta", cfg.telaExcluir], ["revisoes", ajustes.telaRevisoes], ["suspensa", ajustes.telaSuspensa],
+  ["conta-info", cfg.telaInfoConta], ["senha-seguranca", cfg.telaSenha], ["conexoes", cfg.telaConexoesPedidos], ["melhores-amigos", cfg.telaMelhoresAmigos], ["silenciados", cfg.telaSilenciadas],
+  ["conteudo-sensivel", cfg.telaSensivel], ["seu-tempo", cfg.telaTempo], ["aparencia", cfg.telaAparencia], ["toques", cfg.telaToques], ["ajustes-camera", cfg.telaCameraAjustes], ["reproducao", cfg.telaReproducao],
+  ["idioma", cfg.telaIdioma], ["ajuda", cfg.telaAjuda], ["termos-privacidade", cfg.telaTermosPrivacidade], ["qr/:u", cfg.telaQR], ["ler-qr", cfg.telaLerQR],
+  ["editar-legenda/:id", inicio.telaEditarLegenda], ["exclusao", cfg.telaExclusaoAgendada, { livre: true }], ["confirmar-dados", cfg.telaConfirmarDados, { livre: true }],
   ["lampejos", lampejos.telaLampejos], ["gravar", lampejos.telaGravar], ["lampejo-novo", lampejos.telaLampejoNovo],
 ];
 function achar(hash) {
@@ -77,19 +86,29 @@ function achar(hash) {
 }
 
 let acoesTela = {}, limparTela = null, versao = 0, logado = false;
-export const estado = { contadores: { notificacoes: 0, mensagens: 0 } };
+export const estado = { contadores: { notificacoes: 0, mensagens: 0 }, gate: null };
+export async function recalcularGate() {
+  const eu = api.eu(); const d = await api.meusDados().catch(() => null);
+  estado.gate = { excluindo: !!eu?.exclusao_em, dados: !!d && (!d.nascimento || !d.termos_em) };
+  return estado.gate;
+}
 
 export async function render() {
   const v = ++versao;
   if (limparTela) { try { limparTela(); } catch { /* nada */ } limparTela = null; }
   fecharFolha();
   const cam0 = (location.hash || "#/inicio").replace(/^#\/?/, "").split("?")[0].split("/")[0];
-  const modoAj = /^(ajustes|ajustes-notificacoes|ajustes-conversas|ajustes-dados|privacidade|sobre|termos|politica-privacidade|excluir-conta|nova-senha|bloqueados|moderacao|revisoes)$/.test(cam0);
+  const modoAj = /^(ajustes|ajustes-notificacoes|ajustes-conversas|ajustes-dados|privacidade|sobre|termos|politica-privacidade|excluir-conta|nova-senha|bloqueados|moderacao|revisoes|conta-info|senha-seguranca|conexoes|melhores-amigos|silenciados|conteudo-sensivel|seu-tempo|aparencia|toques|ajustes-camera|reproducao|idioma|ajuda|termos-privacidade|exclusao|confirmar-dados)$/.test(cam0);
   document.body.classList.toggle("modo-ajustes", modoAj);
   const m = achar(location.hash || "#/inicio");
   if (!m) { trocar(logado ? "#/inicio" : "#/boas-vindas"); return; }
   if (!m.opt.publica && !logado) { trocar("#/boas-vindas"); return; }
   if (m.opt.publica && logado && !location.hash.startsWith("#/nova-senha")) { trocar("#/inicio"); return; }
+  // conta marcada para exclusão (30 dias) ou sem data de nascimento / aceite dos Termos: primeiro resolve isso
+  if (logado && !m.opt.publica && !m.opt.livre && estado.gate) {
+    if (estado.gate.excluindo) { trocar("#/exclusao"); return; }
+    if (estado.gate.dados) { trocar("#/confirmar-dados"); return; }
+  }
   const tela = $("#tela"); const t = setTimeout(() => { if (v === versao) tela.innerHTML = carregando(); }, modoAj ? 1e9 : 180);
   let res;
   try { res = await m.fn(m.params, m.q); } catch (e) {
@@ -137,6 +156,7 @@ const A = {
   ]),
   ...inicio.acoes,
   ...v05.acoes,
+  ...v06.acoes,
 };
 document.addEventListener("click", (e) => {
   const bt = e.target.closest("a[data-trocar]");
@@ -160,11 +180,12 @@ addEventListener("hashchange", () => {
 // ---------- início ----------
 let pararGeral = null;
 export async function aoEntrar() {
-  logado = true;
+  logado = true; document.body.classList.add("logado");
+  await recalcularGate().catch(() => {});
   pararGeral?.(); pararGeral = api.assinarGeral(() => atualizarBadges());
   api.lembrarEncontros?.().then((n) => n && atualizarBadges()).catch(() => {});
 }
-export function aoSair() { logado = false; pararGeral?.(); pararGeral = null; }
+export function aoSair() { logado = false; estado.gate = null; document.body.classList.remove("logado"); pararGeral?.(); pararGeral = null; }
 
 async function iniciar() {
   $("#barra").innerHTML = `
