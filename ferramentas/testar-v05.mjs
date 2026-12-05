@@ -130,7 +130,7 @@ try {
 
   if (demo) {
     await A.ir(URL0 + "#/lampejos", 2500);
-    ok("Lampejos: selo na autora verificada (demonstração: Nina)", await A.esperar("[...document.querySelectorAll('.lp-quem')].some(q=>q.querySelector('.selo'))", 8000));
+    ok("Reels: selo na autora verificada (demonstração: Nina)", await A.esperar("[...document.querySelectorAll('.lp-quem')].some(q=>q.querySelector('.selo'))", 8000));
   }
   for (const T of [A, B]) { const e = (T.erros || []).filter((x) => !/favicon|ERR_|net::|Failed to load resource/.test(x)); ok(`${T === A ? "A" : "B"}: sem erros de JS`, !e.length); if (e.length) console.log(e.slice(0, 5)); }
 } catch (e) { console.log("ERRO NO TESTE:", e.message); falhas++; for (const T of [A, B]) if (T) console.log(T === A ? "A" : "B", await T.ev("location.hash+' '+document.body.innerText.slice(0,500)").catch(() => "")); }

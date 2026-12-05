@@ -36,7 +36,7 @@ try {
   await A.ir(URL0 + "#/perfil", 1200);
   ok("perfil: topo com @usuario e ☰", await A.ev(`document.querySelector('.topo')?.innerText.includes(${JSON.stringify(A_.usuario)}) && !!document.querySelector('[data-a=menuPerfilProprio]')`));
   ok("perfil: nota, contadores, Editar · Compartilhar", await A.ev("!!document.querySelector('.pf-nota') && /seguidor/.test(document.body.innerText) && !!document.querySelector('a[href=\"#/editar-perfil\"]') && !!document.querySelector('[data-a=compartilharPerfil]')"));
-  ok("perfil: 6 abas (grade, Lampejos, repostados, marcados, Sobre, salvos)", await A.ev("document.querySelectorAll('.abas-pf a').length===6"));
+  ok("perfil: 6 abas (grade, Reels, repostados, marcados, Sobre, salvos)", await A.ev("document.querySelectorAll('.abas-pf a').length===6"));
   await A.ir(URL0 + "#/perfil?aba=salvos", 1000); ok("aba Salvos mostra o post salvo", await A.esperar("document.querySelectorAll('.grade a').length===1", 4000));
   await A.ir(URL0 + "#/perfil", 1000); await A.tocarEm(".pf-nota"); await A.esperar("!!document.querySelector('[data-nota] [name=t]')");
   await A.digitar("[data-nota] [name=t]", "Alguém pro forró sábado?"); await A.tocarEm("[data-nota] button[type=submit]");

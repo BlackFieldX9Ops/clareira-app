@@ -31,7 +31,7 @@ try {
   ok("perfil tem 6 abas", await A.ev("document.querySelectorAll('.abas-pf a').length===6"));
   const antes = await A.ev("document.querySelector('#pfConteudo').innerHTML.length");
   await A.ev("document.querySelector('.abas-pf a:nth-child(2)').click()"); await sleep(700);
-  ok("aba Lampejos fica ativa", await A.ev("document.querySelector('.abas-pf a:nth-child(2)').classList.contains('on') && !document.querySelector('.abas-pf a:nth-child(1)').classList.contains('on')"));
+  ok("aba Reels fica ativa", await A.ev("document.querySelector('.abas-pf a:nth-child(2)').classList.contains('on') && !document.querySelector('.abas-pf a:nth-child(1)').classList.contains('on')"));
   ok("topo, cabeçalho e fileira de abas são os MESMOS elementos (nada foi refeito)", await A.ev("document.querySelector('.topo-perfil')===window.__h && document.querySelector('section.pf')===window.__sec && document.querySelector('.abas-pf')===window.__tabs && window.__rem===0"));
   ok("só a área de baixo mudou", await A.ev(`document.querySelector('#pfConteudo').innerHTML.length!==${antes}`));
   ok("rolagem mantida ao trocar de aba", Math.abs((await A.ev("scrollY")) - y0) <= 2);
@@ -48,7 +48,7 @@ try {
     await A.ev("scrollTo(0,160)"); await sleep(150); const yy = await A.ev("scrollY");
     await abrir(); const abriu = await A.esperar(`location.hash.startsWith(${JSON.stringify(hashEsperado)})`, 6000); ok(`${nome}: abre ${hashEsperado}`, abriu); await sleep(500);
     await A.ev("history.back()"); await A.esperar("location.hash.startsWith('#/perfil')", 6000); await sleep(900);
-    ok(`${nome}: volta com o mesmo topo, a mesma aba (Lampejos) e a rolagem`, await A.ev("document.querySelector('.topo-perfil')===window.__h && document.querySelector('.abas-pf a:nth-child(2)').classList.contains('on')") && Math.abs((await A.ev("scrollY")) - yy) <= 3);
+    ok(`${nome}: volta com o mesmo topo, a mesma aba (Reels) e a rolagem`, await A.ev("document.querySelector('.topo-perfil')===window.__h && document.querySelector('.abas-pf a:nth-child(2)').classList.contains('on')") && Math.abs((await A.ev("scrollY")) - yy) <= 3);
   };
   await voltaEConfere("Editar perfil", () => A.ev("document.querySelector(\".pf-acoes a[href='#/editar-perfil']\").click()"), "#/editar-perfil");
   await voltaEConfere("sino", () => A.ev("document.querySelector(\".topo-perfil a[href='#/notificacoes']\").click()"), "#/notificacoes");

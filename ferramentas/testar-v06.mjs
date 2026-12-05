@@ -1,8 +1,9 @@
 // Testa a v0.6 (Configurações): cadastro 18+, login com usuário, conta, senha, conexões, melhores amigos, privacidade,
-// sensível, silenciar/bloquear, aparência, idioma, notificações, posts (público, sensível, fixar, editar), Clarão e exclusão em 30 dias.
+// sensível, silenciar/bloquear, aparência, idioma, notificações, posts (público, sensível, fixar, editar), Momento e exclusão em 30 dias.
 // Uso: node ferramentas/testar-v06.mjs <url-do-app> [pasta-prints]  — só com build de demonstração ou Supabase local.
 import { abrirChrome, sleep } from "./cdp.mjs";
 import fs from "node:fs";
+const VERSAO_PKG = JSON.parse(fs.readFileSync(new URL("../package.json", import.meta.url), "utf8")).version; // a versão do rodapé segue o package.json
 const URL0 = process.argv[2] || "http://127.0.0.1:4173/"; const PR = process.argv[3] || "/tmp/clareira-v06-prints"; fs.mkdirSync(PR, { recursive: true });
 let falhas = 0; const ok = (n, c) => { console.log(c ? "  ✓" : "  ✗", n); if (!c) falhas++; };
 const suf = Date.now().toString(36).slice(-5);
@@ -53,7 +54,7 @@ try {
   await ir("#/ajustes", 1200);
   ok("Configurações: nome no topo leva a Editar perfil", await A.ev(`document.querySelector('.cfg-eu')?.getAttribute('href')==='#/editar-perfil' && document.querySelector('.cfg-eu').innerText.includes(${JSON.stringify(U.nome)})`));
   ok("Configurações: 5 blocos (Sua conta … Mais info) + Entrar", await A.ev("['Sua conta','Quem pode ver','O que você vê','Como você usa','Mais info','Entrar'].every(t=>document.body.textContent.includes(t))"));
-  ok("rodapé mostra modo e versão 0.6.1", await A.ev(`(()=>{const r=document.querySelector('.cfg-rodape')?.innerText||'';return r.includes('0.6.1') && r.includes(${JSON.stringify(demo ? "demonstração" : "Conectado")})})()`));
+  ok(`rodapé mostra modo e versão ${VERSAO_PKG}`, await A.ev(`(()=>{const r=document.querySelector('.cfg-rodape')?.innerText||'';return r.includes('${VERSAO_PKG}') && r.includes(${JSON.stringify(demo ? "demonstração" : "Conectado")})})()`));
   ok("sem animação de toque nas configurações", await A.ev("document.body.classList.contains('modo-ajustes')"));
   await P("configuracoes"); await A.ev("scrollTo(0,99999),1"); await P("configuracoes-fim"); await A.ev("scrollTo(0,0),1");
   await ir("#/editar-perfil", 1200);
@@ -179,9 +180,9 @@ try {
   await ir(`#/perfil/${U.usuario}`, 1500); ok("meu post fixado aparece com selo", await A.ev("!!document.querySelector('.fixo')")); await P("perfil-fixado");
   await ir(`#/perfil/${U.usuario}?aba=salvos`, 1200); ok("aba Salvos no meu perfil", await A.ev("!!document.querySelector('.abas-pf a.on[href*=salvos]')"));
 
-  // ---------- Clarão ----------
+  // ---------- Momento ----------
   await ir("#/postar?destino=clarao&tipo=foto", 1300);
-  ok("Criar Clarão: Todos / Melhores amigos + Editar lista", await A.ev("document.querySelectorAll('[data-a=publicoClarao]').length===2 && !!document.querySelector('a[href*=\"melhores-amigos\"]')"));
+  ok("Criar Momento: Todos / Melhores amigos + Editar lista", await A.ev("document.querySelectorAll('[data-a=publicoClarao]').length===2 && !!document.querySelector('a[href*=\"melhores-amigos\"]')"));
   await A.tocarEm("[data-a=publicoClarao][data-k=melhores]"); await sleep(300); await P("criar-clarao");
 
   // ---------- sair e login por usuário ----------
