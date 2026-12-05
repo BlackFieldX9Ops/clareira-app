@@ -49,9 +49,9 @@ export async function telaPostar(_, q) {
       <div class="campo" id="marcarBox"><span>Marcar pessoas</span><div class="chips" style="padding:0;flex-wrap:wrap" id="marcados"></div><button type="button" class="chip" data-a="alternarEnquete" id="btnEnq" style="margin-top:8px" ${q.enquete ? "hidden" : ""}>${icon("check")}Adicionar enquete</button></div>
       <div class="campo"><span>Onde publicar</span><div class="chips" style="padding:0;flex-wrap:wrap" id="dest">
         <button type="button" class="chip ${!st.destino ? "on" : ""}" data-a="destino" data-g="">${icon("user")}Meu perfil</button>
-        <button type="button" class="chip ${st.destino === "clarao" ? "on" : ""}" data-a="destino" data-g="clarao">${icon("star")}Clarão · 24 h</button>
+        <button type="button" class="chip ${st.destino === "clarao" ? "on" : ""}" data-a="destino" data-g="clarao">${icon("star")}Momento · 24 h</button>
         ${meus.map((g) => `<button type="button" class="chip ${st.destino === g.id ? "on" : ""}" data-a="destino" data-g="${g.id}">${icon("users")}${esc(g.nome)}</button>`).join("")}</div>
-        <span class="dica" id="dicaDest">${meus.length ? "No perfil, quem te segue vê. No grupo, os membros veem." : "Quem te segue vê no Início. Entre em grupos para postar neles também."} O Clarão aparece no topo do Início de quem te segue e some em 24 horas.</span></div>
+        <span class="dica" id="dicaDest">${meus.length ? "No perfil, quem te segue vê. No grupo, os membros veem." : "Quem te segue vê no Início. Entre em grupos para postar neles também."} O Momento aparece no topo do Início de quem te segue e some em 24 horas.</span></div>
       <div class="campo" id="opcPost" ${st.destino === "clarao" ? "hidden" : ""}>
         <div id="pubBox" ${st.destino ? "hidden" : ""}><span>Público</span><div class="chips" style="padding:0;flex-wrap:wrap">
           <button type="button" class="chip ${st.publico === "todos" ? "on" : ""}" data-a="publico" data-k="todos">${icon("globe")}Qualquer pessoa</button>
@@ -60,7 +60,7 @@ export async function telaPostar(_, q) {
           <label class="linha alternar">${icon("comment")}<span class="meio"><b>Desativar comentários</b><small>Dá para mudar depois no ⋯ do post</small></span><input type="checkbox" name="coff" class="chave"></label>
           <label class="linha alternar">${icon("eye")}<span class="meio"><b>Conteúdo sensível</b><small>Aparece desfocado, com aviso, para quem escolheu assim</small></span><input type="checkbox" name="sensivel" class="chave"></label></div>
       </div>
-      <div class="campo" id="opcClarao" ${st.destino === "clarao" ? "" : "hidden"}><span>Quem vê o Clarão</span><div class="chips" style="padding:0;flex-wrap:wrap">
+      <div class="campo" id="opcClarao" ${st.destino === "clarao" ? "" : "hidden"}><span>Quem vê o Momento</span><div class="chips" style="padding:0;flex-wrap:wrap">
           <button type="button" class="chip ${st.publicoClarao === "todos" ? "on" : ""}" data-a="publicoClarao" data-k="todos">${icon("users")}Todos</button>
           <button type="button" class="chip ${st.publicoClarao === "melhores" ? "on" : ""}" data-a="publicoClarao" data-k="melhores">${icon("star")}Melhores amigos</button></div>
         <span class="dica">Melhores amigos veem com anel verde e uma ⭐. Ninguém é avisado de estar na lista. <a href="#/melhores-amigos?de=clarao" style="color:var(--azul);font-weight:700">Editar lista</a></span></div>
@@ -107,7 +107,7 @@ export async function telaPostar(_, q) {
         if (!ps.length) { toast("Você só pode marcar quem você segue"); return; }
         folhaOpcoes("Marcar quem?", ps.map((x) => ({ ic: "user", t: x.nome, d: `@${x.usuario}`, f: () => { if (st.marcados.length >= 20) return toast("No máximo 20 pessoas"); st.marcados.push(x); desenharMarcados(); } })));
       },
-      alternarEnquete: () => { if (st.destino === "clarao") return toast("Enquete só em posts, não no Clarão"); $("#enqBox").hidden = false; $("#btnEnq").hidden = true; $("[name=enq_op]").focus(); },
+      alternarEnquete: () => { if (st.destino === "clarao") return toast("Enquete só em posts, não no Momento"); $("#enqBox").hidden = false; $("#btnEnq").hidden = true; $("[name=enq_op]").focus(); },
       desmarcar: (el) => { st.marcados = st.marcados.filter((m) => m.id !== el.dataset.id); desenharMarcados(); },
       gravar: async () => {
         if (!st.grav) {
@@ -126,7 +126,7 @@ export async function telaPostar(_, q) {
         if (st.tipo !== "texto" && !st.blob) { err.textContent = st.tipo === "audio" ? "Grave ou escolha um áudio." : `Escolha ${st.tipo === "video" ? "um vídeo" : "uma foto"}.`; return; }
         if (st.tipo === "texto" && !legenda) { err.textContent = $("#enqBox").hidden ? "Escreva algo para publicar." : "Escreva a pergunta da enquete na legenda."; return; }
         if (st.destino === "clarao") {
-          if (st.tipo === "texto") { err.textContent = "O Clarão precisa de uma foto, vídeo ou áudio."; return; }
+          if (st.tipo === "texto") { err.textContent = "O Momento precisa de uma foto, vídeo ou áudio."; return; }
           btn.classList.add("carregando"); btn.textContent = "Enviando…";
           try {
             let blob = st.blob, tipo = st.tipo;
@@ -135,7 +135,7 @@ export async function telaPostar(_, q) {
               const r = await renderizarClarao({ blob, tipo, url: st.url, figuras: st.figuras || [], musica: st.musica, aoProgresso: (p) => { btn.textContent = `Preparando… ${Math.round(p * 100)}%`; } });
               blob = r.blob; tipo = r.tipo;
             }
-            await api.criarClarao({ blob, tipo, legenda: legenda.slice(0, 200), musica: st.musica?.nome || null, musicaInicio: st.musica?.inicio ?? null, publico: st.publicoClarao }); toast(st.publicoClarao === "melhores" ? "Clarão publicado para os melhores amigos ⭐" : "Clarão publicado! Some em 24 horas."); trocar("#/inicio");
+            await api.criarClarao({ blob, tipo, legenda: legenda.slice(0, 200), musica: st.musica?.nome || null, musicaInicio: st.musica?.inicio ?? null, publico: st.publicoClarao }); toast(st.publicoClarao === "melhores" ? "Momento publicado para os melhores amigos ⭐" : "Momento publicado! Some em 24 horas."); trocar("#/inicio");
           } catch (e) { err.textContent = e.message; btn.classList.remove("carregando"); btn.textContent = "Publicar"; }
           return;
         }

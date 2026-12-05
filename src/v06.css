@@ -101,7 +101,7 @@
 .respondendo button { margin-left: auto; }
 .com-fechado { margin: 10px 14px 18px; padding: 12px 14px; border-radius: 14px; background: var(--suave); color: var(--tinta-2); font-size: 14px; display: flex; gap: 8px; align-items: center; }
 .com-fechado svg { width: 18px; height: 18px; color: var(--tinta-3); }
-/* Clarões: melhores amigos (anel verde e estrela) e reações */
+/* Momentos: melhores amigos (anel verde e estrela) e reações */
 .anel.melhores { background: linear-gradient(135deg, #4ADE80, #16A34A); }
 .anel.melhores.visto { background: linear-gradient(135deg, #86EFAC, #4ADE80); opacity: .75; }
 .selo-melhores { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; background: #16A34A; color: #fff; font-size: 11.5px; font-weight: 800; }
@@ -131,7 +131,7 @@
 .gate { padding: 26px 18px 30px; display: grid; gap: 14px; }
 .gate h2 { font-size: 22px; }
 .gate p { color: var(--tinta-2); }
-/* Lampejos: conteúdo sensível desfocado até tocar */
+/* Reels: conteúdo sensível desfocado até tocar */
 .lp-item.lp-sens:not(.aberto) video { filter: blur(30px); transform: scale(1.1); }
 .lp-item .sensivel-veu { z-index: 3; }
 .rev-opc { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 4px 0 8px; }
@@ -141,3 +141,16 @@
 /* miniatura de post sensível na grade do perfil */
 .grade a.sens img, .grade a.sens video { filter: blur(18px) brightness(.85); transform: scale(1.1); }
 .grade a.sens::after { content: "Sensível"; position: absolute; inset: auto 0 8px; text-align: center; color: #fff; font: 600 11px/1 inherit; text-shadow: 0 1px 3px rgba(0,0,0,.6); }
+
+/* v0.6.2 · mídia do post: ponta a ponta, proporção natural (foto 1,91:1 a 4:5 · vídeo até 9:16), sem faixas pretas */
+.post-m.mid { aspect-ratio: 4 / 5; }
+.post-m.mid.vid { aspect-ratio: 9 / 16; background: #000; }
+.post-m.mid > img, .post-m.mid > video, .post-m.mid .car-trilho img { display: block; width: 100%; height: 100%; max-height: none; object-fit: cover; }
+.post-m.mid .car-trilho { height: 100%; }
+.post-m.mid .car-trilho img { aspect-ratio: auto; }
+.post-m.vid video { cursor: pointer; }
+.pm-som { position: absolute; right: 12px; bottom: 12px; z-index: 1; width: 30px; height: 30px; border: 0; border-radius: 50%; padding: 0; display: grid; place-items: center; color: #fff; background: rgba(15, 22, 38, .6); }
+.pm-som svg { width: 15px; height: 15px; }
+.pm-play { position: absolute; inset: 0; margin: auto; width: 62px; height: 62px; border-radius: 50%; display: none; place-items: center; color: #fff; background: rgba(15, 22, 38, .45); pointer-events: none; }
+.pm-play svg { width: 28px; height: 28px; }
+.post-m.vid.pausado .pm-play { display: grid; }

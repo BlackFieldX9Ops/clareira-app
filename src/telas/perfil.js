@@ -14,7 +14,7 @@ const celula = (p) => `<a href="${p.lampejo ? `#/lampejos?id=${p.id}` : `#/post/
   : p.midia_tipo === "audio" ? `<span style="display:grid;justify-items:center;gap:4px;color:var(--azul)">${icon("mic")}<small class="dica">${esc((p.legenda || "Áudio").slice(0, 30))}</small></span>`
   : `<span class="txt">${esc(p.legenda.slice(0, 90))}</span>`}</a>`;
 
-const ABAS = [["posts", "grade", "Posts"], ["lampejos", "lampejo", "Lampejos"], ["repostados", "repost", "Repostados"], ["marcados", "marcado", "Marcados"], ["sobre", "info", "Sobre"]];
+const ABAS = [["posts", "grade", "Posts"], ["lampejos", "lampejo", "Reels"], ["repostados", "repost", "Repostados"], ["marcados", "marcado", "Marcados"], ["sobre", "info", "Sobre"]];
 let verSugestoes = true; const dispensadas = new Set(JSON.parse(localStorage.getItem("clareira-sug-fora") || "[]"));
 const hostDe = (u) => { try { return new URL(/^https?:/i.test(u) ? u : "https://" + u).host.replace(/^www\./, ""); } catch { return u; } };
 const linkSite = (u) => (/^https?:/i.test(u) ? u : "https://" + u);
@@ -54,12 +54,12 @@ export async function telaPerfil({ u } = {}, q = {}) {
     : p.pedidoEnviado ? `<button class="btn suave" data-a="cancelarPedido">Solicitado</button>`
     : `<button class="btn" data-a="seguir">${p.meSegue ? "Seguir de volta" : "Seguir"}</button>`;
   const conteudoAba = (aba, itens) => `${p.bloqueei ? vazio("ban", "Você bloqueou esta pessoa", "Ela não vê seu perfil nem seus posts e não consegue te mandar mensagem. Ela não é avisada.")
-      : !p.podeVer ? `<div class="vazio privada">${icon("lock")}<b>Esta conta é privada</b><p>Siga para ver as fotos, vídeos e Lampejos de ${esc(p.nome.split(" ")[0])}.</p></div>`
+      : !p.podeVer ? `<div class="vazio privada">${icon("lock")}<b>Esta conta é privada</b><p>Siga para ver as fotos, vídeos e Reels de ${esc(p.nome.split(" ")[0])}.</p></div>`
       : aba === "sobre" ? sobreHTML(p, meu)
       : itens.length ? `<div class="grade ${aba === "lampejos" ? "alta" : ""}">${itens.map(celula).join("")}</div>`
       : vazio(ABAS.find(([k]) => k === aba)?.[1] || "salvar", ...{
         posts: [meu ? "Seu primeiro post" : "Nenhum post ainda", meu ? "Toque no + para postar uma foto, vídeo ou áudio." : "Quando postar, aparece aqui."],
-        lampejos: ["Nenhum Lampejo", meu ? "Grave um vídeo curto de até 60 segundos." : "Os vídeos curtos aparecem aqui."],
+        lampejos: ["Nenhum Reel", meu ? "Grave um vídeo curto de até 60 segundos." : "Os vídeos curtos aparecem aqui."],
         repostados: ["Nada repostado", meu ? "Toque em repostar num post para guardar aqui e mostrar a quem te segue." : "Os posts que repostar aparecem aqui."],
         marcados: ["Nenhuma marcação", meu ? "Quando marcarem você numa foto, ela aparece aqui." : "Fotos em que marcaram esta pessoa aparecem aqui."],
         salvos: ["Nada salvo ainda", "Toque no marcador de um post para guardar aqui. Só você vê."] }[aba])}`;
@@ -74,7 +74,7 @@ export async function telaPerfil({ u } = {}, q = {}) {
         <div class="pf-av">
           ${nota || meu ? `<button class="pf-nota ${nota ? "" : "vazia"}" data-a="${meu ? "editarNota" : "verNota"}"><span>${esc(nota || "Pergunte algo aos amigos...")}</span></button>` : ""}
           ${temClarao ? `<a class="anel" href="#/clarao/${p.id}">${av(p, 84)}</a>` : `<span class="anel sem">${av(p, 84)}</span>`}
-          ${meu ? `<a class="pf-mais" href="#/postar?destino=clarao&tipo=foto" aria-label="Novo Clarão">${icon("plus")}</a>` : ""}
+          ${meu ? `<a class="pf-mais" href="#/postar?destino=clarao&tipo=foto" aria-label="Novo Momento">${icon("plus")}</a>` : ""}
         </div>
         <div class="pf-dir"><h2>${esc(p.nome)}${selo(p)}</h2>
           <div class="pf-nums"><span><b>${p.posts}</b> ${p.posts === 1 ? "post" : "posts"}</span><a href="#/perfil/${un}/seguidores"><b>${p.seguidores}</b> ${p.seguidores === 1 ? "seguidor" : "seguidores"}</a><a href="#/perfil/${un}/seguindo"><b>${p.seguindo}</b> seguindo</a></div></div>
@@ -147,8 +147,8 @@ export async function telaPerfil({ u } = {}, q = {}) {
         ...(eu.moderador ? [{ ic: "shield", t: "Moderação", f: () => (location.hash = "#/moderacao") }] : [])]),
       novoDestaque: async () => {
         const meus = claroes.find((g) => g.autor.id === eu.id)?.itens || [];
-        if (!meus.length) { folhaOpcoes("Novo destaque", [{ ic: "plus", t: "Postar um Clarão primeiro", d: "Os destaques guardam seus Clarões no perfil", f: () => (location.hash = "#/postar?destino=clarao&tipo=foto") }]); return; }
-        folhaOpcoes("Qual Clarão guardar?", meus.map((c, i) => ({ ic: c.midia_tipo === "foto" ? "image" : c.midia_tipo === "video" ? "video" : "mic", t: c.legenda || `Clarão ${i + 1}`, d: tempo(c.criado_em), f: () => escolherDestaque(c.id, destaques) })));
+        if (!meus.length) { folhaOpcoes("Novo destaque", [{ ic: "plus", t: "Postar um Momento primeiro", d: "Os destaques guardam seus Momentos no perfil", f: () => (location.hash = "#/postar?destino=clarao&tipo=foto") }]); return; }
+        folhaOpcoes("Qual Momento guardar?", meus.map((c, i) => ({ ic: c.midia_tipo === "foto" ? "image" : c.midia_tipo === "video" ? "video" : "mic", t: c.legenda || `Momento ${i + 1}`, d: tempo(c.criado_em), f: () => escolherDestaque(c.id, destaques) })));
       },
     } };
 }
@@ -172,7 +172,7 @@ function folhaNota(p) {
   document.body.appendChild(v); v.querySelector("input").focus();
 }
 
-// visualizador de um destaque (Clarões guardados no perfil)
+// visualizador de um destaque (Momentos guardados no perfil)
 export async function telaDestaque({ id }, q) {
   const lista = await api.destaques(q.u || api.eu().id); const d = lista.find((x) => x.id === id);
   if (!d) return { redirecionar: "#/perfil" };
@@ -209,7 +209,7 @@ export async function telaPainel() {
   return { nav: "perfil", semBarra: true, html: `${topo("Seu painel", { voltar: "#/perfil" })}
     <p class="dica pad">Últimos 30 dias. Só você vê estes números.</p>
     <div class="painel-g">${c("eye", d.visitas, "Visualizações do perfil", "Cada pessoa conta uma vez por dia")}${c("users", d.visitantes, "Pessoas diferentes", "Quem abriu seu perfil")}
-      ${c("lampejo", d.alcance, "Visualizações de Lampejos", "Nos vídeos postados no período")}${c("heart", d.curtidas, "Curtidas recebidas", "Em todos os seus posts")}</div>
+      ${c("lampejo", d.alcance, "Visualizações de Reels", "Nos vídeos postados no período")}${c("heart", d.curtidas, "Curtidas recebidas", "Em todos os seus posts")}</div>
     <div class="aviso" style="margin:14px">A Clareira não mostra quem visitou seu perfil, e ninguém vê quem visitou o dele.</div>` };
 }
 
@@ -283,7 +283,7 @@ export async function telaEditar() {
       <div class="cartao grupo-ed"><div class="lista-ed" id="expLista"></div><button type="button" class="linha" data-a="maisExp">${icon("plus")}<span class="meio"><b>Adicionar experiência</b></span></button></div>
       <div class="cartao grupo-ed"><div class="lista-ed" id="formLista"></div><button type="button" class="linha" data-a="maisForm">${icon("plus")}<span class="meio"><b>Adicionar formação</b></span></button></div>
       <div class="cartao grupo-ed">
-        <label class="linha alternar">${icon("lock")}<span class="meio"><b>Conta privada</b><small>Só quem você aprovar vê seus posts, Lampejos e destaques. Nome, foto e bio continuam visíveis.</small></span><input type="checkbox" name="privado" class="chave" ${eu.privado ? "checked" : ""}></label>
+        <label class="linha alternar">${icon("lock")}<span class="meio"><b>Conta privada</b><small>Só quem você aprovar vê seus posts, Reels e destaques. Nome, foto e bio continuam visíveis.</small></span><input type="checkbox" name="privado" class="chave" ${eu.privado ? "checked" : ""}></label>
       </div>
       <p class="erro" role="alert"></p>
       <button class="btn bloco" type="submit">Salvar</button>

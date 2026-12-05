@@ -13,7 +13,7 @@ export const MOTIVOS = [
   ["outro", "Outro motivo", "Conte nos detalhes"],
 ];
 const NOME_MOTIVO = Object.fromEntries(MOTIVOS.map(([k, t]) => [k, t]));
-const NOME_TIPO = { post: "post", comentario: "comentário", mensagem: "mensagem", perfil: "perfil", clarao: "Clarão" };
+const NOME_TIPO = { post: "post", comentario: "comentário", mensagem: "mensagem", perfil: "perfil", clarao: "Momento" };
 
 export const denunciar = (tipo, id) => { location.hash = `#/denunciar/${tipo}/${id}`; };
 
@@ -42,9 +42,9 @@ export function menuPerfil(p) {
   folhaOpcoes(p.nome, [
     { ic: "link", t: "Compartilhar perfil", d: "Link e QR code", f: () => (location.hash = `#/qr/${p.usuario}`) },
     ...(api.definirMelhorAmigo && !p.bloqueei ? [p.melhorAmigo ? { ic: "star", t: "Tirar dos melhores amigos", d: "Ninguém é avisado", f: async () => { await api.definirMelhorAmigo(p.id, false); toast("Tirado(a) dos melhores amigos"); render(); } }
-      : { ic: "star", t: "Adicionar aos melhores amigos", d: "Vê seus Clarões só para melhores amigos · ninguém é avisado", f: async () => { await api.definirMelhorAmigo(p.id, true); toast("Adicionado(a) aos melhores amigos ⭐"); render(); } }] : []),
+      : { ic: "star", t: "Adicionar aos melhores amigos", d: "Vê seus Momentos só para melhores amigos · ninguém é avisado", f: async () => { await api.definirMelhorAmigo(p.id, true); toast("Adicionado(a) aos melhores amigos ⭐"); render(); } }] : []),
     p.silenciei ? { ic: "mute", t: "Tirar do silêncio", d: `Os posts de ${un} voltam ao seu Início`, f: async () => { await api.dessilenciar(p.id); toast("Silêncio desfeito"); render(); } }
-      : { ic: "mute", t: "Silenciar", d: "Some do Início, Lampejos e Clarões · a pessoa não é avisada", f: async () => { await api.silenciar(p.id); toast(`${un} silenciado(a)`); render(); } },
+      : { ic: "mute", t: "Silenciar", d: "Some do Início, Reels e Momentos · a pessoa não é avisada", f: async () => { await api.silenciar(p.id); toast(`${un} silenciado(a)`); render(); } },
     p.bloqueei ? { ic: "ban", t: "Desbloquear", d: "A pessoa volta a ver seu perfil", f: async () => { await api.desbloquear(p.id); toast("Desbloqueado(a)"); render(); } }
       : { ic: "ban", t: "Bloquear", d: "Vocês deixam de se ver e não trocam mensagens", f: async () => { if (!confirm(`Bloquear ${un}? Vocês deixam de se ver, de se seguir e de trocar mensagens.`)) return; await api.bloquear(p.id); toast(`${un} bloqueado(a)`); render(); } },
     { ic: "flag", t: "Denunciar", d: "Anônimo · a pessoa não sabe quem denunciou", f: () => denunciar("perfil", p.id) },
@@ -88,7 +88,7 @@ export async function telaModeracao() {
   return { nav: "perfil", semBarra: true, html: `${topo("Moderação", { voltar: "#/ajustes" })}
     <a class="pf-painel" href="#/revisoes">${icon("shield")}<span><b>Pedidos de revisão</b><small>${revs.length ? `${revs.length} ${revs.length === 1 ? "conta suspensa pediu" : "contas suspensas pediram"} revisão` : "Contas suspensas que pediram revisão"}</small></span>${revs.length ? `<span class="nbadge">${revs.length}</span>` : ""}</a>
     <div class="chips">${[["abertas", "Abertas"], ["resolvidas", "Resolvidas"]].map(([k, t]) => `<button class="chip ${abaMod === k ? "on" : ""}" data-a="abaMod" data-k="${k}">${t}</button>`).join("")}</div>
-    <div id="fila">${l.map(card).join("") || vazio("shield", abaMod === "abertas" ? "Nenhuma denúncia aberta" : "Nada resolvido ainda", abaMod === "abertas" ? "Quando alguém denunciar um post, comentário, mensagem, perfil ou Clarão, aparece aqui." : "As denúncias analisadas ficam guardadas aqui.")}</div>
+    <div id="fila">${l.map(card).join("") || vazio("shield", abaMod === "abertas" ? "Nenhuma denúncia aberta" : "Nada resolvido ainda", abaMod === "abertas" ? "Quando alguém denunciar um post, comentário, mensagem, perfil ou Momento, aparece aqui." : "As denúncias analisadas ficam guardadas aqui.")}</div>
     ${api.modo === "demo" ? `<p class="dica pad" style="padding-bottom:24px">Modo demonstração: a primeira conta criada neste aparelho faz parte da moderação. No app de verdade, a moderação é ligada pelo dono do projeto no Supabase.</p>` : ""}`,
     acoes: {
       abaMod: (el) => { abaMod = el.dataset.k; render(); },
