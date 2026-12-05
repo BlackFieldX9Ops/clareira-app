@@ -1,7 +1,7 @@
 {
   "name": "clareira-app",
   "private": true,
-  "version": "0.6.1",
+  "version": "0.6.2",
   "type": "module",
   "description": "Clareira — rede social brasileira para encontrar, conversar e postar fotos, vídeos e áudios.",
   "scripts": {

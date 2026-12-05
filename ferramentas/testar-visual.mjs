@@ -1,4 +1,4 @@
-// Testes da frente visual (Ajustes agrupados e editor de Clarão). Uso: node ferramentas/testar-visual.mjs <url> [pasta-prints]
+// Testes da frente visual (Ajustes agrupados e editor de Momento). Uso: node ferramentas/testar-visual.mjs <url> [pasta-prints]
 import { abrirChrome, sleep } from "./cdp.mjs";
 import fs from "node:fs"; import path from "node:path";
 const aqui = path.dirname(new URL(import.meta.url).pathname);
@@ -51,10 +51,10 @@ try {
   await A.tocarEm(".topo [data-voltar]");
   ok("seta de Armazenamento volta para Ajustes", await A.esperar("location.hash==='#/ajustes'"));
 
-  // ---------- editor de Clarão ----------
+  // ---------- editor de Momento ----------
   await A.ir(URL0 + "#/postar?destino=clarao&tipo=foto", 1000);
   await A.arquivo("#arq", F("foto-teste.jpg"));
-  ok("prévia do Clarão mostra a foto e as ferramentas de figurinha/música", await A.esperar("!!document.querySelector('#previa img') && !!document.querySelector('#clPalco') && !!document.querySelector('[data-a=clPainel][data-k=fig]') && !!document.querySelector('[data-a=clPainel][data-k=musica]')"));
+  ok("prévia do Momento mostra a foto e as ferramentas de figurinha/música", await A.esperar("!!document.querySelector('#previa img') && !!document.querySelector('#clPalco') && !!document.querySelector('[data-a=clPainel][data-k=fig]') && !!document.querySelector('[data-a=clPainel][data-k=musica]')"));
   await A.print(`${PR}/06-clarao-editor.png`);
 
   await A.tocarEm("[data-a=clPainel][data-k=fig]");
@@ -83,13 +83,13 @@ try {
   await sleep(400);
   await A.print(`${PR}/09-clarao-musica.png`);
 
-  await A.digitar("[name=legenda]", "Clarão com figurinhas e som");
+  await A.digitar("[name=legenda]", "Momento com figurinhas e som");
   await A.tocarEm("#btnPub");
-  ok("Clarão com figurinhas e música publica e volta ao Início", await A.esperar("location.hash==='#/inicio' && !!document.querySelector('[data-clarao=eu] .anel:not(.sem)')", 25000));
+  ok("Momento com figurinhas e música publica e volta ao Início", await A.esperar("location.hash==='#/inicio' && !!document.querySelector('[data-clarao=eu] .anel:not(.sem)')", 25000));
   await A.tocarEm("[data-clarao=eu]");
-  ok("abre o próprio Clarão", await A.esperar("location.hash.startsWith('#/clarao/') && !!document.querySelector('.story')", 8000));
+  ok("abre o próprio Momento", await A.esperar("location.hash.startsWith('#/clarao/') && !!document.querySelector('.story')", 8000));
   await A.ev("(async()=>{const n=document.querySelectorAll('.story-barras i').length; if(n>1){location.hash=location.hash.split('?')[0]+'?i='+(n-1);}})()");
-  ok("visualizador mostra a faixa de música", await A.esperar("!!document.querySelector('#clMusica:not([hidden])') && document.querySelector('#clMusica')?.innerText.toLowerCase().includes('audio-teste') && document.querySelector('#clLegenda')?.textContent.includes('Clarão com figurinhas')", 10000));
+  ok("visualizador mostra a faixa de música", await A.esperar("!!document.querySelector('#clMusica:not([hidden])') && document.querySelector('#clMusica')?.innerText.toLowerCase().includes('audio-teste') && document.querySelector('#clLegenda')?.textContent.includes('Momento com figurinhas')", 10000));
   await sleep(500);
   await A.print(`${PR}/10-clarao-viewer-musica.png`);
 
