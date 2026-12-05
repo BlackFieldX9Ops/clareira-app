@@ -3,7 +3,7 @@
 Seu banco já tem a v0.6 (você rodou a `parte-7-configuracoes.sql`)? Então rode só este arquivo:
 
 1. No Supabase, abra **SQL Editor → New query**.
-2. Cole **todo** o `parte-8-feed-para-voce.sql` (uns 6 KB) e clique em **Run**.
+2. Cole **todo** o `parte-8-feed-para-voce.sql` (uns 7 KB) e clique em **Run**.
 3. Tem que aparecer **Success. No rows returned**.
 
 O que muda: o Início ganha **Para você** (posts públicos recentes de qualquer pessoa, além de quem você segue e dos seus grupos) e **Seguindo** (só quem você segue). Antes, o Início só mostrava quem você segue. Por isso o post do Carlos não aparecia para o irmão.

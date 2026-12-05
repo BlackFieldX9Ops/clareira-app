@@ -67,6 +67,20 @@ grant execute on function public.feed(timestamptz, int, uuid, uuid, boolean, uui
 -- índice para o "Para você" (posts públicos fora de grupos, do mais novo para o mais antigo)
 create index if not exists posts_publicos_recentes on public.posts (criado_em desc) where grupo_id is null and publico = 'todos';
 
+-- nomes simples (v0.6.2): "Clarões" agora se chamam "Momentos" na tela (as tabelas continuam com o nome antigo)
+create or replace function public.destacar_clarao(p_clarao uuid, p_destaque uuid default null, p_titulo text default null) returns uuid
+language plpgsql security invoker set search_path = public as $$
+declare c claroes; d uuid := p_destaque;
+begin
+  select * into c from claroes where id = p_clarao and autor = auth.uid();
+  if c.id is null then raise exception 'Só dá para destacar os seus Momentos.' using errcode = '42501'; end if;
+  if d is null then insert into destaques (autor, titulo) values (auth.uid(), coalesce(nullif(trim(p_titulo), ''), 'Destaques')) returning id into d; end if;
+  insert into destaque_itens (destaque_id, autor, midia_tipo, midia_path, legenda, musica, musica_inicio) values (d, auth.uid(), c.midia_tipo, c.midia_path, c.legenda, c.musica, c.musica_inicio);
+  return d;
+end $$;
+revoke all on function public.destacar_clarao(uuid, uuid, text) from public, anon;
+grant execute on function public.destacar_clarao(uuid, uuid, text) to authenticated;
+
 -- versão do banco: deixa conferir de fora (só leitura, com a chave pública) se a migração já rodou
 create or replace function public.versao_banco() returns int language sql immutable as $$ select 9 $$;
 revoke all on function public.versao_banco() from public;
