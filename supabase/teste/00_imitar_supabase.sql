@@ -28,3 +28,8 @@ alter default privileges in schema public grant all on tables to anon, authentic
 alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
 alter default privileges in schema public grant execute on functions to anon, authenticated, service_role;
 create extension if not exists pgcrypto;
+-- v0.7: tabelas do Auth usadas pela verificação em duas etapas e pela lista de aparelhos
+create table if not exists auth.mfa_factors (id uuid primary key default gen_random_uuid(), user_id uuid not null, factor_type text default 'totp', status text not null default 'unverified', created_at timestamptz default now());
+create table if not exists auth.sessions (id uuid primary key default gen_random_uuid(), user_id uuid not null, created_at timestamptz default now(), aal text default 'aal1');
+create schema if not exists extensions;
+grant usage on schema extensions to anon, authenticated, service_role;
