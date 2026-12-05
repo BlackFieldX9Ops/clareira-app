@@ -5,8 +5,8 @@
 name: Publicar no GitHub Pages
 
 on:
-  push:
-    branches: [main]
+  #push-pausado:
+    #branches: [main]
   workflow_dispatch:
 
 permissions:

@@ -19,7 +19,7 @@ Este é o **app de verdade** (fase 3). O protótipo visual continua em https://b
 - Funciona como **app no celular** (PWA: "Adicionar à tela inicial")
 
 ### Novo na versão 0.4
-- **Perfil novo (estilo Instagram)**: @usuário no topo com ☰, foto com **nota de 24 h** em balão ("Pergunte algo aos amigos...") e **+** para Clarão, posts · seguidores · seguindo, bio, **links** (WhatsApp, site), **Seu painel** (visitas ao perfil em 30 dias), **Editar perfil · Compartilhar perfil · 👤+** (sugestões), **Encontrar pessoas** (com o motivo, Seguir e ×), **Destaques** (Clarões guardados) e abas **grade · Lampejos · repostados · marcados · salvos**.
+- **Perfil novo (estilo Instagram)**: @usuário no topo com ☰, foto com **nota de 24 h** em balão ("Pergunte algo aos amigos...") e **+** para Momento, posts · seguidores · seguindo, bio, **links** (WhatsApp, site), **Seu painel** (visitas ao perfil em 30 dias), **Editar perfil · Compartilhar perfil · 👤+** (sugestões), **Encontrar pessoas** (com o motivo, Seguir e ×), **Destaques** (Momentos guardados) e abas **grade · Reels · repostados · marcados · salvos**.
 - **Editar perfil completo**: trocar foto, nome, @usuário, bio com contador, localização, site, WhatsApp, data de nascimento ("15 de maio de 1995"), gênero e **conta privada**.
 - **Conta privada de verdade**: quem não segue vê só o perfil básico; "Seguir" vira **pedido** (Solicitado), você **aceita ou recusa** em Pedidos para seguir. Garantido pelo banco (RLS), não só pela tela.
 - **Encontros** (agenda): criar (capa, dia, hora, local ou link, cidade, grupo), **Vou / Talvez**, quem vai, conversa do encontro, lembrete 1 dia antes, adicionar à agenda (.ics), compartilhar. Entradas: **Grupos**, página do grupo e **+ → Encontro**.
@@ -35,25 +35,25 @@ Este é o **app de verdade** (fase 3). O protótipo visual continua em https://b
 
 📱 **Google, push, alerta por e-mail, moderação e domínio próprio:** veja o passo a passo pelo celular em [`docs/GUIA-CONFIGURAR-PELO-CELULAR.md`](docs/GUIA-CONFIGURAR-PELO-CELULAR.md).
 
-### Novo na versão 0.3: Lampejos, câmera, voltar e telas compactas
-- **Lampejos**: vídeos curtos (até 60 s) em tela cheia, um por vez — arraste para cima/baixo, tocam sozinhos (toque para pausar, botão de som no topo). Na direita: **curtir, comentar, enviar e salvar** com os números; embaixo: autor, **Seguir**, legenda e visualizações. Abas *Para você · Seguindo*. Entrada pelo ícone ▶ no topo do Início (a barra de 5 itens continua igual) e pelo **+ → Lampejo**.
-- **Câmera** (inspirada no Instagram): fechar, **flash** (quando o celular deixa), **virar câmera**, **duração 15/30/60 s**, **velocidade 0,5x/1x/2x**, **temporizador 3/10 s**, **efeitos** (Natural, Vívido, P&B, Sépia, Frio, Quente, Noite), **adicionar áudio do celular** (toca e entra no vídeo), microfone liga/desliga, **escolher da galeria** e o disparo grande com anel de progresso. Modo **LAMPEJO** ou **CLARÃO**. Depois: revisar, legenda e publicar.
+### Novo na versão 0.3: Reels, câmera, voltar e telas compactas
+- **Reels**: vídeos curtos (até 60 s) em tela cheia, um por vez — arraste para cima/baixo, tocam sozinhos (toque para pausar, botão de som no topo). Na direita: **curtir, comentar, enviar e salvar** com os números; embaixo: autor, **Seguir**, legenda e visualizações. Abas *Para você · Seguindo*. Entrada pelo ícone ▶ no topo do Início (a barra de 5 itens continua igual) e pelo **+ → Reel**.
+- **Câmera** (inspirada no Instagram): fechar, **flash** (quando o celular deixa), **virar câmera**, **duração 15/30/60 s**, **velocidade 0,5x/1x/2x**, **temporizador 3/10 s**, **efeitos** (Natural, Vívido, P&B, Sépia, Frio, Quente, Noite), **adicionar áudio do celular** (toca e entra no vídeo), microfone liga/desliga, **escolher da galeria** e o disparo grande com anel de progresso. Modo **REEL** ou **MOMENTO**. Depois: revisar, legenda e publicar.
 - Para caber no plano grátis (1 GB de arquivos): o vídeo é gravado em **até 720p, ~1,5 Mbps, no máximo 60 s** (~11 MB por minuto). Vídeo da galeria maior que isso é refeito no próprio celular antes de subir.
 - **Voltar de verdade**: cada tela vira uma entrada no histórico. O gesto/botão voltar do Android volta para a tela anterior (conversa → Mensagens, Trocar senha → Ajustes…) e só sai do app no Início. No APK isso usa o plugin `@capacitor/app`. Toda tela que não é da barra tem a **seta ← no topo à esquerda**.
-- **Telas mais compactas**: topo fino (logo menor, sem o slogan no Início), Clarões menores, posts de ponta a ponta, avatar 38–40 px, texto 14,5 px, barra de baixo com 56 px e + menor, botões e linhas de Ajustes mais baixos, perfil no estilo Instagram.
+- **Telas mais compactas**: topo fino (logo menor, sem o slogan no Início), Momentos menores, posts de ponta a ponta, avatar 38–40 px, texto 14,5 px, barra de baixo com 56 px e + menor, botões e linhas de Ajustes mais baixos, perfil no estilo Instagram.
 
 **Atenção:** esta versão tem a migração `20261129000004_lampejos.sql`. Rode de novo o **`supabase/setup-completo.sql`** no SQL Editor (pode rodar quantas vezes quiser; não apaga nada).
 
-### Novo na etapa de segurança + Clarões
-- **Clarões**: foto, vídeo ou áudio que fica **24 horas** no topo do Início de quem te segue e some sozinho. Tela cheia com barrinhas de tempo, toque para avançar/voltar, anel azul (novo) ou cinza (já visto) e **lista de quem viu** para o dono.
-- **Denunciar** post, comentário, mensagem, perfil ou Clarão, com 7 motivos e detalhes (a pessoa não sabe quem denunciou).
+### Novo na etapa de segurança + Momentos
+- **Momentos**: foto, vídeo ou áudio que fica **24 horas** no topo do Início de quem te segue e some sozinho. Tela cheia com barrinhas de tempo, toque para avançar/voltar, anel azul (novo) ou cinza (já visto) e **lista de quem viu** para o dono.
+- **Denunciar** post, comentário, mensagem, perfil ou Momento, com 7 motivos e detalhes (a pessoa não sabe quem denunciou).
 - **Bloquear / desbloquear**: quem você bloqueia não vê seu perfil nem seus posts, não te manda mensagem, não comenta nem curte, e some do seu Início. Bloquear desfaz o seguir nos dois sentidos.
 - **Silenciar**: tira a pessoa do seu Início sem ela saber (o perfil continua aberto).
 - **Moderação** (Ajustes → Moderação, só para quem é da equipe): fila de denúncias abertas/resolvidas, **ocultar** ou **restaurar** conteúdo, **descartar** a denúncia ou **suspender** a conta. Conteúdo oculto continua visível só para o autor (com aviso) e para a moderação.
 - **Admin de grupo**: editar nome/descrição/capa/aberto-fechado, **adicionar** pessoas pela busca, **tornar admin / tirar admin**, **remover** membros (o dono não pode ser removido) e **apagar posts e comentários** do grupo.
 - Ajustes → **Bloqueados e silenciados** para desfazer.
 
-**Ficou para depois:** chamadas de áudio e vídeo, "online agora", comunidades por cidade, enquetes, transcrição de áudio, música/figurinhas nos Clarões, selo de verificado e lives.
+**Ficou para depois:** chamadas de áudio e vídeo, "online agora", comunidades por cidade, enquetes, transcrição de áudio, música/figurinhas nos Momentos, selo de verificado e lives.
 
 ### Como colocar alguém na moderação
 No Supabase, abra **SQL Editor** e rode (trocando o e-mail da conta):
@@ -82,7 +82,7 @@ Para tirar: o mesmo comando com `false`. (No modo demonstração, a primeira con
 ### 2. Criar o banco
 1. No projeto, abra **SQL Editor** → **New query**.
 2. Abra o arquivo [`supabase/setup-completo.sql`](supabase/setup-completo.sql), copie **tudo**, cole e clique **Run**. Deve aparecer "Success".
-3. **Já rodou uma versão antiga?** Pode rodar o arquivo novo por cima: ele é seguro para repetir (não apaga dados) e só acrescenta o que falta (bloqueios, denúncias, moderação, Clarões).
+3. **Já rodou uma versão antiga?** Pode rodar o arquivo novo por cima: ele é seguro para repetir (não apaga dados) e só acrescenta o que falta (bloqueios, denúncias, moderação, Momentos).
 
 ### 3. Ajustar o login
 Em **Authentication → URL Configuration**:
@@ -120,8 +120,8 @@ npm run build:demo       # gera dist-demo/ em modo demonstração (sem servidor)
 
 ## Testes
 
-- `npm run teste:rls` — cria um banco Postgres local, aplica as migrações e roda as migrações duas vezes + o `setup-completo.sql` por cima (para provar que dá para repetir) e confere 176 regras de segurança (RLS), incluindo bloqueio, silenciar, denúncias, moderação, admin de grupo, Clarões, Lampejos, conta privada, Encontros, reposts/marcações, painel, revisão de suspensão e excluir conta.
-- `npm run build:demo && npm run preview:demo`, depois `npm run teste:app -- http://localhost:4173/` — abre o Chrome como celular (390×844, toque) e testa o fluxo completo com duas pessoas: cadastro, posts de foto/vídeo/áudio, perfil, grupo, seguir, curtir, comentar, mensagens com foto e áudio, notificações, temas, Clarões (publicar, ver, visualizações), **voltar** (seta e gesto, link direto), **Lampejos e câmera** (gravar, efeito, galeria, publicar, curtir, salvar, visualização), denúncias, moderação, silenciar, bloquear/desbloquear e admin de grupo.
+- `npm run teste:rls` — cria um banco Postgres local, aplica as migrações e roda as migrações duas vezes + o `setup-completo.sql` por cima (para provar que dá para repetir) e confere 176 regras de segurança (RLS), incluindo bloqueio, silenciar, denúncias, moderação, admin de grupo, Momentos, Reels, conta privada, Encontros, reposts/marcações, painel, revisão de suspensão e excluir conta.
+- `npm run build:demo && npm run preview:demo`, depois `npm run teste:app -- http://localhost:4173/` — abre o Chrome como celular (390×844, toque) e testa o fluxo completo com duas pessoas: cadastro, posts de foto/vídeo/áudio, perfil, grupo, seguir, curtir, comentar, mensagens com foto e áudio, notificações, temas, Momentos (publicar, ver, visualizações), **voltar** (seta e gesto, link direto), **Reels e câmera** (gravar, efeito, galeria, publicar, curtir, salvar, visualização), denúncias, moderação, silenciar, bloquear/desbloquear e admin de grupo.
 - **Nunca** rode o `teste:app` contra o build de produção: ele cria contas e posts. O teste agora se recusa a rodar se o app apontar para um `*.supabase.co`.
 - `npm run teste:e2e` — sobe um "Supabase de mentira" local (login + PostgREST + arquivos) para testar o app no modo real sem conta. Gere o app com `VITE_SUPABASE_URL=http://127.0.0.1:54321` e a chave que ele mostra.
 
