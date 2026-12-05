@@ -7,9 +7,11 @@ import { denunciar } from "./seguranca.js";
 import { sensivelHTML, vibrar } from "../v06.js";
 import { selo, enqueteHTML, botaoTextoHTML, cabecalhoCidade, carregarEscopo, escopoSalvo, salvarEscopo, trocarMinhaCidade } from "../v05.js";
 
-let filtro = "tudo";
+let filtro = "paravoce"; // v0.6.2: Para você (públicos de todo mundo) · Seguindo · Minha cidade · Meus grupos
+const escopoFeed = (cid) => (filtro === "cidade" ? cid : filtro === "paravoce" || filtro === "seguindo" ? filtro : null);
+const passa = (p) => filtro !== "grupos" || !!p.grupo;
 const carrossel = (p) => { const fotos = [p.midia_url, ...p.extras];
-  return `<div class="post-m carrossel" data-n="${fotos.length}"><div class="car-trilho" data-car>${fotos.map((u, i) => `<img src="${esc(u)}" alt="${esc(p.legenda || "")} — foto ${i + 1}" loading="lazy">`).join("")}</div>
+  return `<div class="post-m carrossel mid" data-tipo="foto" data-n="${fotos.length}"><div class="car-trilho" data-car>${fotos.map((u, i) => `<img src="${esc(u)}" alt="${esc(p.legenda || "")} — foto ${i + 1}" loading="lazy">`).join("")}</div>
     <span class="car-cont">1/${fotos.length}</span><div class="car-pontos">${fotos.map((_, i) => `<i class="${i ? "" : "on"}"></i>`).join("")}</div></div>`; };
 // carrossel: atualiza o contador e os pontinhos ao deslizar (vale para qualquer tela)
 document.addEventListener("scroll", (e) => {
@@ -17,9 +19,35 @@ document.addEventListener("scroll", (e) => {
   const i = Math.round(t.scrollLeft / t.clientWidth), box = t.parentElement, n = +box.dataset.n;
   box.querySelector(".car-cont").textContent = `${i + 1}/${n}`; box.querySelectorAll(".car-pontos i").forEach((d, k) => d.classList.toggle("on", k === i));
 }, true);
+// v0.6.2 · mídia do post como no Instagram: ponta a ponta, proporção natural com limites.
+// Foto: entre 1,91:1 (deitada) e 4:5 (em pé). Vídeo: até 9:16 (em pé). Sempre "cover", sem faixas pretas.
+export const LIMITES_MIDIA = { foto: [1 / 1.91, 5 / 4], video: [1 / 1.91, 16 / 9] };
+export const proporcaoMidia = (tipo, w, h) => { const [a, b] = LIMITES_MIDIA[tipo] || LIMITES_MIDIA.foto; return Math.min(b, Math.max(a, h / w)); };
+const midiaPost = (p) => p.midia_tipo === "video"
+  ? `<div class="post-m mid vid pausado" data-tipo="video"><video src="${esc(p.midia_url)}" playsinline loop muted preload="metadata" aria-label="${esc(p.legenda || "Vídeo")}"></video><span class="pm-play" aria-hidden="true">${icon("play")}</span><button type="button" class="pm-som" aria-label="Ativar som">${icon("mudo")}</button></div>`
+  : p.midia_tipo === "foto" ? `<div class="post-m mid" data-tipo="foto">${midiaHTML("foto", p.midia_url, p.legenda)}</div>`
+  : `<div class="post-m ${p.midia_tipo === "audio" ? "audio" : ""}">${midiaHTML(p.midia_tipo, p.midia_url, p.legenda)}</div>`;
+function ajustarProporcao(el) {
+  const box = el.closest(".post-m.mid"); if (!box || box.dataset.ar) return;
+  if (box.classList.contains("carrossel") && el !== box.querySelector(".car-trilho img")) return; // carrossel segue a 1ª foto
+  const w = el.naturalWidth || el.videoWidth, h = el.naturalHeight || el.videoHeight; if (!w || !h) return;
+  box.style.aspectRatio = `1 / ${proporcaoMidia(box.dataset.tipo, w, h).toFixed(4)}`; box.dataset.ar = "1";
+}
+document.addEventListener("load", (e) => { if (e.target.tagName === "IMG") ajustarProporcao(e.target); }, true);
+document.addEventListener("loadedmetadata", (e) => { if (e.target.tagName === "VIDEO") ajustarProporcao(e.target); }, true);
+const iconeSom = (v) => { const b = v.parentElement?.querySelector(".pm-som"); if (!b) return; b.innerHTML = icon(v.muted ? "mudo" : "som"); b.setAttribute("aria-label", v.muted ? "Ativar som" : "Tirar o som"); };
+document.addEventListener("volumechange", (e) => { if (e.target.closest?.(".post-m.vid")) iconeSom(e.target); }, true);
+document.addEventListener("play", (e) => { e.target.closest?.(".post-m.vid")?.classList.remove("pausado"); }, true);
+document.addEventListener("pause", (e) => { e.target.closest?.(".post-m.vid")?.classList.add("pausado"); }, true);
+document.addEventListener("click", (e) => {
+  const som = e.target.closest?.(".post-m.vid .pm-som"), v = e.target.closest?.(".post-m.vid")?.querySelector("video");
+  if (!v || e.target.closest(".sensivel-veu")) return;
+  if (som) { v.muted = !v.muted; if (v.paused) v.play().catch(() => {}); }
+  else if (v.paused) v.play().catch(() => {}); else v.pause();
+});
 export function postHTML(p, { detalhe = false, adm = false } = {}) {
   const eu = api.eu(), meu = p.autor.id === eu?.id, compart = meu || p.pode_compartilhar !== false;
-  const midia = p.extras?.length ? carrossel(p) : p.midia_url ? `<div class="post-m ${p.midia_tipo === "audio" ? "audio" : ""}">${midiaHTML(p.midia_tipo, p.midia_url, p.legenda)}</div>` : "";
+  const midia = p.extras?.length ? carrossel(p) : p.midia_url ? midiaPost(p) : "";
   const legenda = p.legenda ? `<p class="post-t">${linkify(p.legenda)}</p>` : "";
   return `<article class="post" data-post="${p.id}">
     <div class="post-h"><a href="#/perfil/${esc(p.autor.usuario || p.autor.id)}">${av(p.autor, 38)}</a>
@@ -47,16 +75,17 @@ export function postHTML(p, { detalhe = false, adm = false } = {}) {
 
 export async function telaInicio() {
   const escopo = filtro === "cidade" ? await carregarEscopo() : null;
-  const [posts, cls] = await Promise.all([escopo ? api.feed({ escopo }).catch(() => []) : api.feed(), api.claroes().catch(() => [])]);
-  const vis = posts.filter((p) => filtro === "tudo" || filtro === "cidade" || (filtro === "grupos" ? p.grupo : !p.grupo));
+  const ef = escopoFeed(escopo);
+  const [posts, cls] = await Promise.all([ef ? api.feed({ escopo: ef }).catch(() => (escopo ? [] : api.feed())) : api.feed(), api.claroes().catch(() => [])]);
+  const vis = posts.filter(passa);
   const semCidade = escopo && escopo !== "brasil" && !api.eu()?.cidade_id;
   return { nav: "inicio", html: `<header class="topo topo-inicio">${marca()}<span class="cresce"></span>
-      <a class="ibtn liso" href="#/lampejos" aria-label="Lampejos: vídeos curtos" data-lampejos>${icon("lampejo")}</a>
+      <a class="ibtn liso" href="#/lampejos" aria-label="Reels: vídeos curtos" data-lampejos>${icon("lampejo")}</a>
       <a class="ibtn liso" href="#/buscar" aria-label="Buscar pessoas">${icon("search")}</a>
       <a class="ibtn liso" href="#/notificacoes" aria-label="Notificações">${icon("bell")}<span class="badge" data-badge-notif hidden></span></a></header>
     ${api.eu()?.suspenso ? `<a class="pf-painel alerta" href="#/suspensa">${icon("shield")}<span><b>Sua conta está suspensa</b><small>Toque para entender e pedir revisão</small></span>${icon("chevright")}</a>` : ""}
     ${faixaClaroes(cls)}
-    <div class="chips">${[["tudo", "Tudo", "star"], ["cidade", "Minha cidade", "pin"], ["grupos", "Meus grupos", "users"], ["amigos", "Quem eu sigo", "link"]].map(([k, l, ic]) => `<button class="chip ${filtro === k ? "on" : ""}" data-a="filtro" data-k="${k}">${icon(ic)}${l}</button>`).join("")}</div>
+    <div class="chips">${[["paravoce", "Para você", "star"], ["seguindo", "Seguindo", "link"], ["cidade", "Minha cidade", "pin"], ["grupos", "Meus grupos", "users"]].map(([k, l, ic]) => `<button class="chip ${filtro === k ? "on" : ""}" data-a="filtro" data-k="${k}">${icon(ic)}${l}</button>`).join("")}</div>
     ${escopo ? await cabecalhoCidade(escopo) : ""}
     <div id="lista">${vis.map((p) => postHTML(p)).join("") || (semCidade ? "" : escopo ? vazio("pin", escopo === "cidade" ? "Nada na sua cidade ainda" : escopo === "regiao" ? "Nada na sua região ainda" : "Nenhum post com cidade ainda", "Posts públicos marcados com cidade aparecem aqui, do mais novo para o mais antigo. Que tal postar o primeiro?", `<a class="btn sm" href="#/postar?tipo=texto">Postar</a>`) : vazio("users", "Seu Início está vazio", "Siga pessoas ou entre em grupos para ver os posts delas aqui, do mais novo para o mais antigo.", `<a class="btn sm" href="#/buscar">Encontrar pessoas</a> <a class="btn sm suave" href="#/grupos">Ver grupos</a>`))}</div>
     ${posts.length >= 15 ? `<div class="pad" style="padding-bottom:20px"><button class="btn suave bloco" data-a="maisFeed" data-antes="${posts[posts.length - 1].criado_em}">Carregar mais</button></div>` : vis.length ? `<div class="fim">${folha()}<b>Você está em dia.</b><br>Mais recentes primeiro, sem algoritmo escolhendo por você.</div>` : ""}`,
@@ -65,8 +94,8 @@ export async function telaInicio() {
       escopo: async (el) => { await salvarEscopo(el.dataset.k); render(); },
       minhaCidade: async (el, e) => { e?.preventDefault?.(); if (await trocarMinhaCidade()) render(); },
       maisFeed: async (el) => {
-        el.classList.add("carregando"); const mais = await api.feed({ antes: el.dataset.antes, escopo: filtro === "cidade" ? escopoSalvo() : null });
-        $("#lista").insertAdjacentHTML("beforeend", mais.filter((p) => filtro === "tudo" || filtro === "cidade" || (filtro === "grupos" ? p.grupo : !p.grupo)).map((p) => postHTML(p)).join(""));
+        el.classList.add("carregando"); const mais = await api.feed({ antes: el.dataset.antes, escopo: escopoFeed(escopoSalvo()) });
+        $("#lista").insertAdjacentHTML("beforeend", mais.filter(passa).map((p) => postHTML(p)).join(""));
         if (mais.length < 15) el.parentElement.outerHTML = `<div class="fim">${folha()}<b>Isso é tudo.</b></div>`; else { el.dataset.antes = mais[mais.length - 1].criado_em; el.classList.remove("carregando"); }
       },
     } };

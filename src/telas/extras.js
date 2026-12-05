@@ -19,7 +19,7 @@ export async function telaBuscar(_, q) {
 const TEXTO = { curtida: "curtiu seu post", comentario: "comentou no seu post", seguiu: "começou a seguir você", grupo: "entrou no seu grupo", pedido: "pediu para seguir você",
   aceitou: "aceitou seu pedido para seguir", repost: "repostou seu post", marcou: "marcou você num post", encontro: "confirmou presença no seu encontro", encontro_comentario: "comentou no seu encontro", lembrete: "· lembrete: seu encontro é em menos de 24 h",
   conexao_pedido: "quer se conectar com você", conexao_aceita: "aceitou sua conexão", mencao: "mencionou você", resposta: "respondeu ao seu comentário",
-  curtida_comentario: "curtiu seu comentário", reacao_clarao: "reagiu ao seu Clarão" };
+  curtida_comentario: "curtiu seu comentário", reacao_clarao: "reagiu ao seu Momento" };
 const FILTROS_N = [["tudo", "Tudo", null], ["curtidas", "Curtidas", ["curtida", "curtida_comentario", "reacao_clarao"]], ["comentarios", "Comentários", ["comentario", "resposta", "mencao", "encontro_comentario"]],
   ["seguidores", "Seguidores", ["seguiu", "pedido", "aceitou"]], ["conexoes", "Conexões", ["conexao_pedido", "conexao_aceita"]], ["grupos", "Grupos", ["grupo", "encontro", "lembrete"]]];
 let filtroN = "tudo";

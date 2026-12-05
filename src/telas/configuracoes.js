@@ -9,7 +9,7 @@ import { estadoPush, ativarPush, desativarPush } from "../push.js";
 import { TERMOS, POLITICA, VERSAO_TERMOS, CONTATO } from "../legal.js";
 import { IDIOMAS, idioma, definirIdioma } from "../i18n.js";
 
-export const VERSAO = "0.6.1";
+export const VERSAO = "0.6.2";
 const seta = () => icon("chevright").replace("<svg", '<svg style="width:18px;height:18px;color:var(--tinta-3)"');
 const link = (href, ic, t, d = "", extra = "") => `<a class="linha aj-item" href="${href}">${icon(ic)}<span class="meio"><b>${t}</b>${d ? `<small>${d}</small>` : ""}</span>${extra}${seta()}</a>`;
 const chave = (id, on, titulo, desc, ic, attrs = "") => `<label class="linha alternar">${icon(ic)}<span class="meio"><b>${titulo}</b>${desc ? `<small>${desc}</small>` : ""}</span><input type="checkbox" class="chave" id="${id}" ${on ? "checked" : ""} ${attrs}></label>`;
@@ -39,7 +39,7 @@ export async function telaConfiguracoes() {
       ${link("#/conexoes", "users", "Conexões e pedidos", pedidos.length ? `${pedidos.length} ${pedidos.length === 1 ? "pedido aguardando" : "pedidos aguardando"}` : "Quem está conectado com você", pedidos.length ? `<span class="nbadge-s">${pedidos.length}</span>` : "")}
       ${link(`#/perfil/${esc(eu.usuario)}?aba=salvos`, "salvar", "Salvos", "Só você vê")}`)}
     ${bloco("Quem pode ver", `${link("#/privacidade", "shield", "Privacidade", "Mensagens, comentários, compartilhamento e busca")}
-      ${link("#/melhores-amigos", "star", "Melhores amigos", "Quem vê seus Clarões especiais")}
+      ${link("#/melhores-amigos", "star", "Melhores amigos", "Quem vê seus Momentos especiais")}
       ${link("#/bloqueados", "ban", "Contas bloqueadas")}`)}
     ${bloco("O que você vê", `${link("#/conteudo-sensivel", "eye", "Conteúdo sensível", { mostrar: "Mostrar", desfocar: "Desfocar", ocultar: "Ocultar" }[pref("sensivel")] || "Desfocar")}
       ${link("#/silenciados", "mute", "Contas silenciadas")}
@@ -123,7 +123,7 @@ export async function telaPrivacidade() {
   const [d, eu] = await Promise.all([api.meusDados(), api.perfil(api.eu().id)]); const c = d.config || {};
   const qm = c.quem_mensagem || "todos", qc = c.quem_comenta || "todos";
   return tela("Privacidade", `${sec("Conta")}
-    <div class="cartao">${chave("chPriv", eu.privado, "Conta privada", "Só quem você aprovar vê seus posts, Lampejos e destaques", "lock")}
+    <div class="cartao">${chave("chPriv", eu.privado, "Conta privada", "Só quem você aprovar vê seus posts, Reels e destaques", "lock")}
       ${link("#/pedidos", "userplus", "Pedidos para seguir", eu.pedidos ? `${eu.pedidos} aguardando` : "Nenhum agora")}</div>
     ${sec("Quem pode me enviar mensagens")}
     <div class="pad">${seg("quem_mensagem", qm, [["todos", "Todos"], ["conexoes", "Só conexões"], ["ninguem", "Ninguém"]])}<p class="dica" style="margin-top:6px">${qm === "seguidos" ? "Hoje: só quem você segue. Escolha uma das opções acima. " : ""}Quem não puder recebe um aviso. Conversas que já existem continuam abertas.</p></div>
@@ -152,7 +152,7 @@ export async function telaMelhoresAmigos(_, q = {}) {
   const lin = (p) => `<div class="linha aj-pessoa" data-nome="${esc((p.nome + " " + p.usuario).toLowerCase())}">${av(p, 44)}<span class="meio"><b translate="no">${esc(p.nome)}${selo(p)}</b><small translate="no">@${esc(p.usuario)}</small></span>
     <button class="estrela ${ids.has(p.id) ? "on" : ""}" data-a="estrela" data-id="${p.id}" aria-pressed="${ids.has(p.id)}" aria-label="Melhor amigo">${icon("star")}</button></div>`;
   return { nav: "perfil", semBarra: true, html: `${topo("Melhores amigos", { voltar: q.de === "clarao" ? "#/postar?destino=clarao&tipo=foto" : "#/ajustes" })}
-    <p class="dica pad" style="padding-bottom:8px">Quando você posta um Clarão para “Melhores amigos”, só estas pessoas veem, com um anel verde e uma ⭐. Ninguém é avisado de entrar ou sair da lista.</p>
+    <p class="dica pad" style="padding-bottom:8px">Quando você posta um Momento para “Melhores amigos”, só estas pessoas veem, com um anel verde e uma ⭐. Ninguém é avisado de entrar ou sair da lista.</p>
     <form class="aj-busca" role="search" onsubmit="return false"><label class="aj-busca-campo">${icon("search")}<input class="entrada" id="maBusca" type="search" placeholder="Buscar pessoas" autocomplete="off"></label></form>
     <div class="sec"><h2>Na lista · <span id="maN">${lista.length}</span></h2></div>
     ${todos.length ? `<div class="cartao" id="maLista">${todos.map(lin).join("")}</div>` : vazio("star", "Ninguém por aqui ainda", "Siga pessoas ou aceite seguidores para montar sua lista.")}`,
@@ -164,14 +164,14 @@ export async function telaMelhoresAmigos(_, q = {}) {
 
 export async function telaBloqueadas() {
   const bl = await api.bloqueados();
-  return tela("Contas bloqueadas", `<p class="dica pad" style="padding-bottom:8px">Bloquear deixa vocês invisíveis um para o outro (perfil, posts e Clarões), impede mensagens e tira a pessoa dos seus melhores amigos e conexões. Ela não é avisada.</p>
+  return tela("Contas bloqueadas", `<p class="dica pad" style="padding-bottom:8px">Bloquear deixa vocês invisíveis um para o outro (perfil, posts e Momentos), impede mensagens e tira a pessoa dos seus melhores amigos e conexões. Ela não é avisada.</p>
     ${bl.length ? `<div class="cartao">${bl.map((p) => `<div class="linha">${av(p, 44)}<span class="meio"><b translate="no">${esc(p.nome)}</b><small translate="no">@${esc(p.usuario)}</small></span><button class="btn sm suave" data-a="desbloq" data-id="${p.id}">Desbloquear</button></div>`).join("")}</div>`
       : vazio("ban", "Ninguém bloqueado", "Para bloquear, abra o perfil da pessoa e toque em ⋯ › Bloquear.")}`,
     { acoes: { desbloq: async (el) => { await api.desbloquear(el.dataset.id); toast("Desbloqueado(a)"); render(); } } });
 }
 export async function telaSilenciadas() {
   const si = await api.silenciados();
-  return tela("Contas silenciadas", `<p class="dica pad" style="padding-bottom:8px">Contas silenciadas somem do seu Início, dos Lampejos e da barra de Clarões, mas você continua seguindo. Elas não são avisadas.</p>
+  return tela("Contas silenciadas", `<p class="dica pad" style="padding-bottom:8px">Contas silenciadas somem do seu Início, dos Reels e da barra de Momentos, mas você continua seguindo. Elas não são avisadas.</p>
     ${si.length ? `<div class="cartao">${si.map((p) => `<div class="linha">${av(p, 44)}<span class="meio"><b translate="no">${esc(p.nome)}</b><small translate="no">@${esc(p.usuario)}</small></span><button class="btn sm suave" data-a="reativar" data-id="${p.id}">Reativar</button></div>`).join("")}</div>`
       : vazio("mute", "Ninguém silenciado", "Para silenciar, abra o perfil da pessoa e toque em ⋯ › Silenciar.")}`,
     { acoes: { reativar: async (el) => { await api.dessilenciar(el.dataset.id); toast("Reativado(a)"); render(); } } });
@@ -182,7 +182,7 @@ export async function telaSensivel() {
   const atual = pref("sensivel") || "desfocar";
   const op = (k, t, d) => `<button class="linha motivo" data-a="sens" data-k="${k}" role="radio" aria-checked="${atual === k}"><span class="meio"><b>${t}</b><small>${d}</small></span><span class="radio"></span></button>`;
   return tela("Conteúdo sensível", `<p class="dica pad" style="padding-bottom:8px">Quem posta marca “Conteúdo sensível” quando a foto ou vídeo pode ser forte (um ferimento, uma notícia dura…). Escolha como isso aparece para você.</p>
-    <div class="cartao" role="radiogroup">${op("mostrar", "Mostrar", "Aparece normalmente")}${op("desfocar", "Desfocar (recomendado)", "Aparece desfocado com um aviso. Toque para ver.")}${op("ocultar", "Ocultar", "Não aparece no Início, nos perfis nem nos Lampejos")}</div>`,
+    <div class="cartao" role="radiogroup">${op("mostrar", "Mostrar", "Aparece normalmente")}${op("desfocar", "Desfocar (recomendado)", "Aparece desfocado com um aviso. Toque para ver.")}${op("ocultar", "Ocultar", "Não aparece no Início, nos perfis nem nos Reels")}</div>`,
     { acoes: { sens: async (el) => { definirPref("sensivel", el.dataset.k); await api.salvarConfig({ sensivel: el.dataset.k }).catch(() => {}); toast("Salvo"); render(); } } });
 }
 
@@ -238,7 +238,7 @@ export async function telaNotificacoesAjustes() {
       ${ch("mencoes", "Menções", "Quando escrevem seu @usuário", "chat")}
       ${ch("respostas", "Respostas aos seus comentários", "", "comment")}
       ${ch("curtidas_comentarios", "Curtidas nos seus comentários", "", "heart")}
-      ${ch("reacoes_claroes", "Reações aos seus Clarões", "", "smile")}
+      ${ch("reacoes_claroes", "Reações aos seus Momentos", "", "smile")}
       ${ch("marcacoes", "Marcações em posts", "", "marcado")}
       ${ch("encontros", "Encontros", "Presenças, conversa e lembrete 1 dia antes", "calendario")}
     </div><p class="dica pad">Desligado, o aviso não aparece no sininho nem no celular.</p>`,
@@ -253,7 +253,7 @@ export async function telaNotificacoesAjustes() {
 export function telaToques() {
   const p = prefs();
   return tela("Toques e vibração", `<div class="cartao" style="margin-top:6px">${chave("chVib", p.vibrar, "Vibrar ao interagir", "Ao curtir, reagir, tirar foto e trocar de aba", "smile")}
-      ${chave("chDuplo", p.toqueDuplo, "Toque duplo para curtir", "Toque duas vezes numa foto, vídeo ou Lampejo", "heart")}</div>
+      ${chave("chDuplo", p.toqueDuplo, "Toque duplo para curtir", "Toque duas vezes numa foto, vídeo ou Reel", "heart")}</div>
     <div class="pad" style="padding:14px"><button class="btn suave bloco" data-a="testarVib">${icon("smile")}Testar vibração</button><p class="dica" id="vibInfo" style="margin-top:8px"></p></div>`,
     { depois: (t) => { $("#chVib", t).addEventListener("change", (e) => { definirPref("vibrar", e.target.checked); if (e.target.checked) vibrar(); toast("Salvo"); }); $("#chDuplo", t).addEventListener("change", (e) => { definirPref("toqueDuplo", e.target.checked); toast("Salvo"); }); },
       acoes: { testarVib: async () => { const ok = await vibrar(true, true); $("#vibInfo").textContent = ok ? "Sentiu? Se não, confira se o celular não está no modo silencioso sem vibração." : "Este aparelho ou navegador não deixa vibrar. No app instalado no Android funciona."; } } });
@@ -271,7 +271,7 @@ export function telaCameraAjustes() {
 
 export function telaReproducao() {
   const p = prefs();
-  return tela("Reprodução e dados", `<div class="cartao" style="margin-top:6px">${chave("chAuto", p.autoplay, "Reproduzir vídeos automaticamente", "Vídeos e Lampejos começam sozinhos quando aparecem", "play", p.economia ? "disabled" : "")}
+  return tela("Reprodução e dados", `<div class="cartao" style="margin-top:6px">${chave("chAuto", p.autoplay, "Reproduzir vídeos automaticamente", "Vídeos e Reels começam sozinhos quando aparecem", "play", p.economia ? "disabled" : "")}
       ${chave("chMudo", p.semSom, "Começar vídeos sem som", "Toque pausa. Segure para ligar ou desligar o som.", "mudo")}
       ${chave("chEco", p.economia, "Economia de dados", "Nada toca sozinho e os vídeos só carregam quando você toca", "caixa")}</div>
     <p class="dica pad">Útil no 4G ou com pacote de dados pequeno.</p>`,
@@ -289,11 +289,11 @@ export function telaIdioma() {
 // ======================= MAIS INFO =======================
 const FAQ = [
   ["Como denunciar um post, comentário ou perfil?", "Toque em ⋯ no post, em “mais” no comentário ou em ⋯ no perfil e escolha Denunciar. Escolha o motivo e envie. A denúncia é anônima: a pessoa não fica sabendo quem denunciou. A moderação analisa e pode ocultar o conteúdo ou suspender a conta."],
-  ["Como bloquear alguém?", "Abra o perfil da pessoa, toque em ⋯ e em Bloquear. Vocês deixam de se ver (perfil, posts e Clarões), ela não consegue te mandar mensagem e sai dos seus melhores amigos e conexões. Ela não é avisada. Para desfazer, vá em Configurações › Contas bloqueadas."],
+  ["Como bloquear alguém?", "Abra o perfil da pessoa, toque em ⋯ e em Bloquear. Vocês deixam de se ver (perfil, posts e Momentos), ela não consegue te mandar mensagem e sai dos seus melhores amigos e conexões. Ela não é avisada. Para desfazer, vá em Configurações › Contas bloqueadas."],
   ["Quem pode usar a Clareira?", "Só maiores de 18 anos. Pedimos a data de nascimento no cadastro e não aceitamos contas de menores. Se você souber de uma conta de menor de idade, denuncie o perfil."],
-  ["Como controlo quem vê o que eu posto?", "Na hora de postar, escolha “Qualquer pessoa” ou “Só conexões”. Para Clarões, escolha “Todos” ou “Melhores amigos”. Em Configurações › Privacidade você define quem manda mensagem, quem comenta, se podem compartilhar seus posts, se você aparece na busca e se o número de curtidas fica escondido. Com a conta privada, só quem você aprovar vê seus posts."],
+  ["Como controlo quem vê o que eu posto?", "Na hora de postar, escolha “Qualquer pessoa” ou “Só conexões”. Para Momentos, escolha “Todos” ou “Melhores amigos”. Em Configurações › Privacidade você define quem manda mensagem, quem comenta, se podem compartilhar seus posts, se você aparece na busca e se o número de curtidas fica escondido. Com a conta privada, só quem você aprovar vê seus posts."],
   ["Qual a diferença entre seguir e conexão?", "Seguir é de um lado só: você vê os posts da pessoa. Conexão é dos dois lados e só vale quando a outra pessoa aceita. Algumas escolhas de privacidade usam as conexões (por exemplo, “Só conexões podem comentar”)."],
-  ["Silenciar é a mesma coisa que bloquear?", "Não. Silenciar só tira a pessoa do seu Início, dos Lampejos e dos Clarões, sem deixar de seguir e sem ela saber. Bloquear corta tudo dos dois lados."],
+  ["Silenciar é a mesma coisa que bloquear?", "Não. Silenciar só tira a pessoa do seu Início, dos Reels e dos Momentos, sem deixar de seguir e sem ela saber. Bloquear corta tudo dos dois lados."],
   ["Como excluo minha conta?", "Configurações › Excluir conta. Confirme com a senha. A conta fica escondida por 30 dias e você pode voltar atrás entrando de novo. Depois disso, tudo é apagado de vez."],
 ];
 export function telaAjuda() {

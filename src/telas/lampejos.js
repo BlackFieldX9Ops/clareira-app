@@ -1,4 +1,4 @@
-// Lampejos: vídeos curtos em tela cheia (rolar para cima/baixo) + câmera para gravar.
+// Reels: vídeos curtos em tela cheia (rolar para cima/baixo) + câmera para gravar.
 import { api } from "../api/index.js";
 import { selo } from "../v05.js";
 import { $, $$, icon, av, esc, toast, folhaOpcoes } from "../ui.js";
@@ -40,12 +40,12 @@ export async function telaLampejos(_p, q = {}) {
     </section>`; };
   const html = `<div class="lp" id="lp">
     <header class="lp-topo"><a class="ibtn liso" href="#/inicio" data-voltar aria-label="Voltar">${icon("back")}</a>
-      <h1>Lampejos</h1>
+      <h1>Reels</h1>
       <div class="lp-abas">${[["todos", "Para você"], ["seguindo", "Seguindo"]].map(([k, t]) => `<button data-a="lpAba" data-k="${k}" class="${abaLp === k ? "on" : ""}">${t}</button>`).join("")}</div>
       <span class="cresce"></span>
       <button class="ibtn liso" data-a="lpSom" aria-label="${somLigado ? "Tirar o som" : "Ligar o som"}">${icon(somLigado ? "som" : "mudo")}</button>
-      <a class="ibtn liso" href="#/gravar" aria-label="Gravar um Lampejo">${icon("camera")}</a></header>
-    ${lista.length ? lista.map(item).join("") : `<section class="lp-item lp-vazio">${icon("lampejo")}<b>${abaLp === "seguindo" ? "Quem você segue ainda não postou Lampejos" : "Nenhum Lampejo ainda"}</b><p>Grave um vídeo curto de até 60 segundos e mostre o seu dia.</p><a class="btn" href="#/gravar">${icon("camera")}Gravar o primeiro</a></section>`}
+      <a class="ibtn liso" href="#/gravar" aria-label="Gravar um Reel">${icon("camera")}</a></header>
+    ${lista.length ? lista.map(item).join("") : `<section class="lp-item lp-vazio">${icon("lampejo")}<b>${abaLp === "seguindo" ? "Quem você segue ainda não postou Reels" : "Nenhum Reel ainda"}</b><p>Grave um vídeo curto de até 60 segundos e mostre o seu dia.</p><a class="btn" href="#/gravar">${icon("camera")}Gravar o primeiro</a></section>`}
   </div>`;
   let obs = null, vistoT = null; const vistos = new Set(); let carregando = false, fim = lista.length < 10;
   const ligar = (sec) => {
@@ -97,7 +97,7 @@ export async function telaLampejos(_p, q = {}) {
       lpSeguir: async (el) => { el.classList.add("carregando"); await api.seguir(el.dataset.id); $$(`.lp-item[data-autor="${el.dataset.id}"] .lp-seguir`).forEach((b) => b.remove()); toast("Seguindo"); },
       lpCompartilhar: async (el) => {
         const url = `${location.origin}${location.pathname}#/post/${el.dataset.id}`;
-        if (navigator.share) { try { await navigator.share({ title: "Lampejo na Clareira", url }); } catch { /* cancelou */ } return; }
+        if (navigator.share) { try { await navigator.share({ title: "Reel na Clareira", url }); } catch { /* cancelou */ } return; }
         try { await navigator.clipboard.writeText(url); toast("Link copiado"); } catch { toast(url); }
       },
       lpMais: (el) => {
@@ -105,10 +105,10 @@ export async function telaLampejos(_p, q = {}) {
         const l = lista.find((x) => x.id === id);
         if (el.dataset.meu) itens.push({ ic: "comment", t: l?.comentarios_off ? "Ativar comentários" : "Desativar comentários", f: async () => { const off = !l?.comentarios_off; await api.alternarComentarios(id, off); if (l) l.comentarios_off = off; toast(off ? "Comentários desativados" : "Comentários ativados"); } },
           { ic: "edit", t: "Editar legenda", f: () => (location.hash = `#/editar-legenda/${id}`) });
-        if (el.dataset.meu || api.eu()?.moderador) itens.push({ ic: "trash", t: "Apagar Lampejo", d: "Não dá para desfazer", f: async () => { if (!confirm("Apagar este Lampejo?")) return; await api.apagarPost(id); toast("Lampejo apagado"); $(`[data-lp="${id}"]`)?.remove(); } });
+        if (el.dataset.meu || api.eu()?.moderador) itens.push({ ic: "trash", t: "Apagar Reel", d: "Não dá para desfazer", f: async () => { if (!confirm("Apagar este Reel?")) return; await api.apagarPost(id); toast("Reel apagado"); $(`[data-lp="${id}"]`)?.remove(); } });
         if (!el.dataset.meu) itens.push({ ic: "flag", t: "Denunciar", d: "A moderação vai analisar", f: () => denunciar("post", id) });
         itens.push({ ic: "comment", t: "Ver comentários", f: () => (location.hash = `#/post/${id}`) });
-        folhaOpcoes("Lampejo", itens);
+        folhaOpcoes("Reel", itens);
       },
     } };
 }
@@ -123,7 +123,7 @@ let pref = { frente: false, efeito: 0, dur: 0, vel: 0, timer: 0, mic: true, modo
 const tipoGravacao = () => ["video/mp4;codecs=avc1.42E01F,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"].find((t) => window.MediaRecorder?.isTypeSupported?.(t)) || "";
 const desenharCobrindo = (ctx, src, sw, sh, W, H) => { const s = Math.max(W / sw, H / sh), w = sw * s, h = sh * s; ctx.drawImage(src, (W - w) / 2, (H - h) / 2, w, h); };
 
-// regrava um vídeo (galeria ou câmera) já no tamanho/qualidade do Lampejo: até 60 s, até 720p, ~1,5 Mbps, com efeito e velocidade
+// regrava um vídeo (galeria ou câmera) já no tamanho/qualidade do Reel: até 60 s, até 720p, ~1,5 Mbps, com efeito e velocidade
 export async function reprocessar(blob, { vel = 1, filtro = "none", maxSeg = MAX_SEG, aoProgresso } = {}) {
   const v = document.createElement("video"); v.src = URL.createObjectURL(blob); v.playsInline = true; v.preload = "auto"; v.crossOrigin = "anonymous";
   await new Promise((ok, falha) => { v.onloadedmetadata = ok; v.onerror = () => falha(new Error("Não consegui abrir esse vídeo. Tente outro (MP4 ou WebM).")); });
@@ -178,7 +178,7 @@ export function telaGravar() {
         <button class="cam-disparo" data-a="camGravar" id="camDisparo" aria-label="Gravar"><i></i></button>
         <button class="cam-virar" data-a="camVirar" aria-label="Virar câmera">${icon("virar")}</button>
       </div>
-      <div class="cam-modos">${[["lampejo", "LAMPEJO"], ["clarao", "CLARÃO"]].map(([k, t]) => `<button data-a="camModo" data-k="${k}" class="${pref.modo === k ? "on" : ""}">${t}</button>`).join("")}</div>
+      <div class="cam-modos">${[["lampejo", "REEL"], ["clarao", "MOMENTO"]].map(([k, t]) => `<button data-a="camModo" data-k="${k}" class="${pref.modo === k ? "on" : ""}">${t}</button>`).join("")}</div>
     </footer>
   </div>`;
   const rotulos = () => {
@@ -276,11 +276,11 @@ export function telaLampejoNovo() {
       <video src="${r.url}" id="revVideo" playsinline autoplay loop></video>
       <header class="cam-topo"><a class="ibtn liso" href="#/gravar" data-voltar aria-label="Voltar para a câmera">${icon("back")}</a><span class="cresce"></span><span class="cam-tempo">${String(r.duracao).replace(".", ",")} s · ${(r.blob.size / 1048576).toFixed(1).replace(".", ",")} MB</span></header>
       <footer class="rev-baixo">
-        <textarea id="revLeg" maxlength="${clarao ? 200 : 2200}" rows="2" placeholder="${clarao ? "Escreva algo no seu Clarão…" : "Escreva uma legenda… #hashtags"}"></textarea>
+        <textarea id="revLeg" maxlength="${clarao ? 200 : 2200}" rows="2" placeholder="${clarao ? "Escreva algo no seu Momento…" : "Escreva uma legenda… #hashtags"}"></textarea>
         ${clarao ? `<div class="rev-opc">${[["todos", "Todos", "users"], ["melhores", "Melhores amigos", "star"]].map(([k, t, ic]) => `<button type="button" class="chip ${k === "todos" ? "on" : ""}" data-a="revPublico" data-k="${k}">${icon(ic)}${t}</button>`).join("")}<a class="link-azul sm" href="#/melhores-amigos?de=clarao">Editar lista</a></div>`
           : `<div class="rev-opc"><button type="button" class="chip" data-a="revOpc" data-k="sensivel" aria-pressed="false">${icon("eye")}Conteúdo sensível</button><button type="button" class="chip" data-a="revOpc" data-k="coff" aria-pressed="false">${icon("comment")}Desativar comentários</button></div>`}
         <div class="rev-botoes"><a class="btn suave" href="#/gravar" data-voltar>Regravar</a>
-          <button class="btn" data-a="revPublicar" id="revPublicar">${icon("send")}${clarao ? "Publicar Clarão" : "Publicar Lampejo"}</button></div>
+          <button class="btn" data-a="revPublicar" id="revPublicar">${icon("send")}${clarao ? "Publicar Momento" : "Publicar Reel"}</button></div>
         <div class="prog" id="revProg" hidden><i></i></div>
       </footer></div>`,
     depois: () => { document.body.classList.add("modo-story"); return () => { $("#revVideo")?.pause(); document.body.classList.remove("modo-story"); }; },
@@ -290,8 +290,8 @@ export function telaLampejoNovo() {
       revPublicar: async (el) => {
         el.classList.add("carregando"); el.disabled = true; $("#revProg").hidden = false; const legenda = $("#revLeg").value.trim();
         try {
-          if (clarao) { await api.criarClarao({ blob: r.blob, tipo: "video", legenda: legenda.slice(0, 200), publico: r.publico === "melhores" ? "melhores" : "todos" }); toast(r.publico === "melhores" ? "Clarão publicado para os melhores amigos ⭐" : "Clarão publicado! Some em 24 horas."); rascunho = null; trocar("#/inicio"); }
-          else { const id = await api.criarPost({ tipo: "video", blob: r.blob, legenda, lampejo: true, duracao: r.duracao, sensivel: !!r.sensivel, comentariosOff: !!r.coff }); toast("Lampejo publicado!"); rascunho = null; trocar(`#/lampejos?id=${id}`); }
+          if (clarao) { await api.criarClarao({ blob: r.blob, tipo: "video", legenda: legenda.slice(0, 200), publico: r.publico === "melhores" ? "melhores" : "todos" }); toast(r.publico === "melhores" ? "Momento publicado para os melhores amigos ⭐" : "Momento publicado! Some em 24 horas."); rascunho = null; trocar("#/inicio"); }
+          else { const id = await api.criarPost({ tipo: "video", blob: r.blob, legenda, lampejo: true, duracao: r.duracao, sensivel: !!r.sensivel, comentariosOff: !!r.coff }); toast("Reel publicado!"); rascunho = null; trocar(`#/lampejos?id=${id}`); }
         } catch (e) { el.classList.remove("carregando"); el.disabled = false; $("#revProg").hidden = true; toast(e.message || "Não foi possível publicar"); }
       },
     } };
