@@ -185,8 +185,8 @@ export function atualizarBadges() {
 // ---------- ações globais (data-a) ----------
 const A = {
   criar: () => folhaOpcoes("Criar", [
-    { ic: "star", t: "Clarão · 24 h", d: "Foto, vídeo ou áudio que some em um dia", f: () => (location.hash = "#/postar?destino=clarao&tipo=foto") },
-    { ic: "lampejo", t: "Lampejo · vídeo curto", d: "Grave com a câmera, até 60 segundos", f: () => (location.hash = "#/gravar") },
+    { ic: "star", t: "Momento · 24 h", d: "Foto, vídeo ou áudio que some em um dia", f: () => (location.hash = "#/postar?destino=clarao&tipo=foto") },
+    { ic: "lampejo", t: "Reel · vídeo curto", d: "Grave com a câmera, até 60 segundos", f: () => (location.hash = "#/gravar") },
     { ic: "image", t: "Foto", d: "Da galeria ou da câmera", f: () => (location.hash = "#/postar?tipo=foto") },
     { ic: "video", t: "Vídeo", d: "Até 50 MB", f: () => (location.hash = "#/postar?tipo=video") },
     { ic: "mic", t: "Áudio", d: "Grave agora ou envie um arquivo", f: () => (location.hash = "#/postar?tipo=audio") },

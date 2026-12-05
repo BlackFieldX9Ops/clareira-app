@@ -1,4 +1,4 @@
-// Editor de Clarão: figurinhas arrastáveis (emoji, texto, lugar, menção, hora, enquete visual) e música do celular (recorte de 15 s).
+// Editor de Momento: figurinhas arrastáveis (emoji, texto, lugar, menção, hora, enquete visual) e música do celular (recorte de 15 s).
 import { api } from "../api/index.js";
 import { $, $$, icon, esc, toast, fmtDur } from "../ui.js";
 import { ondaDe } from "../midia.js";
@@ -127,7 +127,7 @@ function htmlPainel(k, st) {
   if (k === "texto") return `<div class="cl-form-mini"><input class="entrada" id="clTxt" maxlength="40" placeholder="Escreva uma frase">
     <div class="cl-estilos">${ESTILOS.map(([id, l], i) => `<button type="button" class="chip${i ? "" : " on"}" data-a="clEstilo" data-k="${id}">${l}</button>`).join("")}</div>
     <div class="cl-cores">${CORES.map((c, i) => `<button type="button" class="cl-cor${i ? "" : " on"}" data-a="clCor" data-c="${c}" style="background:${c}" aria-label="Cor"></button>`).join("")}</div>
-    <button type="button" class="btn sm" data-a="clAddTexto">Colocar no Clarão</button></div>`;
+    <button type="button" class="btn sm" data-a="clAddTexto">Colocar no Momento</button></div>`;
   if (k === "musica") return htmlMusica(st);
   return "";
 }
@@ -321,6 +321,6 @@ export async function renderizarClarao({ blob, tipo, url, figuras = [], musica =
   await new Promise((r) => { rec.onstop = r; rec.stop(); });
   ac.close().catch(() => {});
   const out = new Blob(partes, { type: (mime || "video/webm").split(";")[0] });
-  if (!out.size) throw new Error("Não deu para montar o Clarão. Tente de novo.");
+  if (!out.size) throw new Error("Não deu para montar o Momento. Tente de novo.");
   return { blob: out, tipo: "video" };
 }

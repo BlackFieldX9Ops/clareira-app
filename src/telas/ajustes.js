@@ -40,7 +40,7 @@ export async function telaPrivacidade() {
   const opcoes = (k, atual, lista) => `<div class="seg" role="radiogroup">${lista.map(([v, l]) => `<button role="radio" class="${(atual || "todos") === v ? "on" : ""}" aria-checked="${(atual || "todos") === v}" data-a="opcao" data-k="${k}" data-v="${v}">${l}</button>`).join("")}</div>`;
   return { nav: "perfil", semBarra: true, html: `${topo("Privacidade", { voltar: "#/ajustes" })}
     <div class="sec"><h2>Conta</h2></div>
-    <div class="cartao"><label class="linha alternar">${icon("lock")}<span class="meio"><b>Conta privada</b><small>Só quem você aprovar vê seus posts, Lampejos e destaques</small></span><input type="checkbox" class="chave" id="chPriv" ${eu.privado ? "checked" : ""}></label>
+    <div class="cartao"><label class="linha alternar">${icon("lock")}<span class="meio"><b>Conta privada</b><small>Só quem você aprovar vê seus posts, Reels e destaques</small></span><input type="checkbox" class="chave" id="chPriv" ${eu.privado ? "checked" : ""}></label>
       ${linhaLink("#/pedidos", "userplus", "Pedidos para seguir", eu.pedidos ? `${eu.pedidos} aguardando` : "Nenhum agora")}</div>
     <div class="sec"><h2>Quem pode me mandar mensagem</h2></div>
     <div class="pad">${opcoes("quem_mensagem", c.quem_mensagem, [["todos", "Todos"], ["seguidos", "Quem eu sigo"], ["ninguem", "Ninguém"]])}<p class="dica" style="margin-top:6px">Conversas que já existem continuam abertas.</p></div>
@@ -80,7 +80,7 @@ export const telaPolitica = () => pagina("Política de privacidade", [
 export async function telaExcluir() {
   const eu = api.eu();
   return { nav: "perfil", semBarra: true, html: `${topo("Excluir conta", { voltar: "#/ajustes" })}
-    <div class="form"><div class="aviso perigo">${icon("trash")}<div><b>Isto não tem volta.</b><br>Serão apagados para sempre: seu perfil, posts, Lampejos, Clarões, comentários, curtidas, mensagens, grupos que você criou e encontros.</div></div>
+    <div class="form"><div class="aviso perigo">${icon("trash")}<div><b>Isto não tem volta.</b><br>Serão apagados para sempre: seu perfil, posts, Reels, Momentos, comentários, curtidas, mensagens, grupos que você criou e encontros.</div></div>
       <label class="campo"><span>Para confirmar, digite seu usuário: <b>${esc(eu.usuario)}</b></span><input class="entrada" id="confUser" autocapitalize="none" autocomplete="off"></label>
       <p class="erro" role="alert"></p>
       <button class="btn perigo bloco" data-a="excluir">${icon("trash")}Excluir minha conta para sempre</button></div>`,
