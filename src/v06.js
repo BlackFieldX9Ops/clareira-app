@@ -37,7 +37,7 @@ document.addEventListener("click", (e) => {
   if (t) vibrar(t.matches('[data-a="camGravar"]'));
 }, true);
 
-// ---------- toque duplo para curtir (foto, vídeo ou Lampejo) com coração animado ----------
+// ---------- toque duplo para curtir (foto, vídeo ou Reel) com coração animado ----------
 let ultimo = { el: null, t: 0 };
 export function coracao(box) { const h = document.createElement("span"); h.className = "coracao-voa"; h.innerHTML = icon("heart"); box.appendChild(h); setTimeout(() => h.remove(), 850); }
 document.addEventListener("pointerup", (e) => {

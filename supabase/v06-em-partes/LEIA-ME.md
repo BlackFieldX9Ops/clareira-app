@@ -6,7 +6,7 @@ Seu banco já tem a v0.5? Então rode só este arquivo:
 2. Cole **todo** o `parte-7-configuracoes.sql` e clique em **Run**. Ele tem uns 43 KB e cabe no editor do celular.
 3. Tem que aparecer **Success**. Pode aparecer um aviso sobre o `pg_cron`. Tudo bem: veja abaixo.
 
-O que entra no banco: conexões, melhores amigos, público dos posts e Clarões, quem pode comentar e mandar mensagem, curtidas ocultas, compartilhamento, busca, conteúdo sensível, posts fixados, reações aos Clarões, curtidas e respostas em comentários, menções, entrar com usuário, Termos e 18+, e exclusão da conta em 30 dias.
+O que entra no banco: conexões, melhores amigos, público dos posts e Momentos, quem pode comentar e mandar mensagem, curtidas ocultas, compartilhamento, busca, conteúdo sensível, posts fixados, reações aos Momentos, curtidas e respostas em comentários, menções, entrar com usuário, Termos e 18+, e exclusão da conta em 30 dias.
 
 Pode repetir sem problema. Nada é duplicado e nenhum dado é apagado.
 

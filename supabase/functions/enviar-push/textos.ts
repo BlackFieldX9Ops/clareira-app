@@ -19,7 +19,7 @@ export function textoNotificacao(n: Record<string, any>, ator: string, extra: { 
     encontro: `${ator} confirmou presença em ${e}`, encontro_comentario: `${ator} escreveu na conversa de ${e}`,
     lembrete: `Amanhã tem ${e}. Não esquece!`, marcou: `${ator} marcou você num post`, repost: `${ator} repostou seu post`,
     conexao_pedido: `${ator} quer se conectar com você`, conexao_aceita: `${ator} aceitou sua conexão`, mencao: `${ator} mencionou você`,
-    resposta: `${ator} respondeu ao seu comentário`, curtida_comentario: `${ator} curtiu seu comentário`, reacao_clarao: `${ator} reagiu ao seu Clarão${extra.emoji ? ` ${extra.emoji}` : ""}`,
+    resposta: `${ator} respondeu ao seu comentário`, curtida_comentario: `${ator} curtiu seu comentário`, reacao_clarao: `${ator} reagiu ao seu Momento${extra.emoji ? ` ${extra.emoji}` : ""}`,
   };
   const link = n.encontro_id ? `#/encontro/${n.encontro_id}` : n.post_id ? `#/post/${n.post_id}`
     : n.tipo === "pedido" ? "#/pedidos" : n.tipo === "conexao_pedido" ? "#/conexoes" : n.tipo === "reacao_clarao" ? "#/notificacoes" : n.grupo_id ? `#/grupo/${n.grupo_id}` : "#/notificacoes";
