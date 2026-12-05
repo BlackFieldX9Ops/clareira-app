@@ -190,7 +190,7 @@ export function criarApiSupabase(url, chave) {
     },
     async criarPost({ legenda, blob, tipo, grupoId, lampejo = false, duracao = null, extras = [], marcados = [], cidadeId = null, transcricao = null, enquete = null, publico = "todos", sensivel = false, comentariosOff = false }) {
       if (enquete) validarEnquete(enquete);
-      if (lampejo && (tipo !== "video" || !blob)) throw new Error("O Lampejo precisa de um vídeo.");
+      if (lampejo && (tipo !== "video" || !blob)) throw new Error("O Reel precisa de um vídeo.");
       if (extras.length > 9) throw new Error("No máximo 10 fotos por post.");
       const midia_path = blob ? await subir("posts", uid(), blob) : null;
       const linha = { autor: uid(), legenda: legenda || "", grupo_id: grupoId || null, midia_tipo: blob ? tipo : null, midia_path };
@@ -232,7 +232,7 @@ export function criarApiSupabase(url, chave) {
       if (!ok(await sb.from("posts").delete().eq("id", id).select("id")).length) throw new Error("Você não pode apagar este post.");
       if (r?.midia_path && r.autor === uid()) await sb.storage.from("posts").remove([r.midia_path, ...(r.extras || [])]);
     },
-    // ---------- Lampejos (vídeos curtos) ----------
+    // ---------- Reels (vídeos curtos) ----------
     async lampejos({ antes = null, autor = null } = {}) {
       const rs = ok(await sb.rpc("lampejos", { p_antes: antes, p_limite: 10, p_autor: autor }));
       const get = await perfisPorId(rs.map((r) => r.autor)).catch(() => () => ({})); // selo de verificado (a função lampejos não devolve)
@@ -379,9 +379,9 @@ export function criarApiSupabase(url, chave) {
     async definirPapel(g, u, papel) { if (!ok(await sb.from("grupo_membros").update({ papel }).eq("grupo_id", g).eq("usuario_id", u).select("usuario_id")).length) throw new Error("Não foi possível mudar o papel."); },
     async adicionarMembro(g, u) { const { error } = await sb.from("grupo_membros").insert({ grupo_id: g, usuario_id: u, papel: "membro" }); if (error && error.code !== "23505") throw new Error(traduzErro(error)); },
 
-    // ---------- Clarões (24 h) ----------
+    // ---------- Momentos (24 h) ----------
     async claroes() {
-      const sil = new Set(ok(await sb.from("silenciados").select("silenciado").eq("quem", uid())).map((r) => r.silenciado)); // silenciados somem da barra de Clarões
+      const sil = new Set(ok(await sb.from("silenciados").select("silenciado").eq("quem", uid())).map((r) => r.silenciado)); // silenciados somem da barra de Momentos
       const rs = ok(await sb.from("claroes").select("*").gt("expira_em", new Date().toISOString()).order("criado_em").limit(300)).filter((r) => !sil.has(r.autor));
       const vistos = new Set(rs.length ? ok(await sb.from("clarao_vistas").select("clarao_id").eq("usuario_id", uid()).in("clarao_id", rs.map((r) => r.id))).map((r) => r.clarao_id) : []);
       const get = await perfisPorId(rs.map((r) => r.autor)); const por = new Map();
@@ -389,7 +389,7 @@ export function criarApiSupabase(url, chave) {
       return [...por.values()].map((g) => ({ ...g, novos: g.itens.some((i) => !i.visto) })).sort((a, b) => (a.autor.id === uid() ? -1 : b.autor.id === uid() ? 1 : b.novos - a.novos || (a.itens.at(-1).criado_em < b.itens.at(-1).criado_em ? 1 : -1)));
     },
     async criarClarao({ blob, tipo, legenda = "", musica = null, musicaInicio = null, publico = "todos" }) {
-      if (!blob) throw new Error("Escolha uma foto, vídeo ou áudio para o Clarão.");
+      if (!blob) throw new Error("Escolha uma foto, vídeo ou áudio para o Momento.");
       const midia_path = await subir("posts", uid(), blob);
       const linha = { midia_tipo: tipo, midia_path, legenda }; if (publico === "melhores") linha.publico = "melhores";
       if (musica) Object.assign(linha, { musica: String(musica).trim().slice(0, 60), musica_inicio: musicaInicio == null ? null : Math.max(0, Math.round(musicaInicio * 100) / 100) }); // coluna da migração 7

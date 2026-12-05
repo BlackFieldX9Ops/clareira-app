@@ -102,7 +102,7 @@ export function criarApiDemo() {
     if (!S.v05Semeado) { semearV05(S); S.v05Semeado = true; localStorage.setItem(CHAVE, (ultimo = JSON.stringify(S))); }
     if (!S.v06Semeado) { semearV06(S); S.v06Semeado = true; localStorage.setItem(CHAVE, (ultimo = JSON.stringify(S))); }
     if (!S.lampejosSemeados) { semearLampejos(S); S.lampejosSemeados = true; localStorage.setItem(CHAVE, (ultimo = JSON.stringify(S))); }
-    // Clarões fictícios: se os da demonstração venceram, nascem outros (para sempre ter algo no topo do Início)
+    // Momentos fictícios: se os da demonstração venceram, nascem outros (para sempre ter algo no topo do Início)
     const vivos = S.claroes.some((c) => SEMENTES.includes(c.autor) && c.expira_em > new Date().toISOString());
     if (!vivos) { semearClaroes(S); localStorage.setItem(CHAVE, (ultimo = JSON.stringify(S))); }
     return S;
@@ -293,6 +293,13 @@ export function criarApiDemo() {
 
     async feed({ antes = null, autor = null, grupo = null, salvos = false, repostou = null, marcado = null, escopo = null } = {}) {
       const eu = exigir(); await espera(60);
+      if (escopo === "paravoce" || escopo === "seguindo") { // v0.6.2 (migração 9)
+        const sigo = new Set(S.seguidores.filter((s) => s.seguidor === eu).map((s) => s.seguido)), con = new Set(S.conexoes.filter((x) => x.aceita && (x.de === eu || x.para === eu)).map((x) => (x.de === eu ? x.para : x.de))), meus = new Set(S.grupo_membros.filter((m) => m.usuario_id === eu).map((m) => m.grupo_id));
+        const entra = escopo === "seguindo" ? (p) => !p.grupo_id && (p.autor === eu || sigo.has(p.autor))
+          : (p) => (!p.grupo_id && ((p.publico || "todos") === "todos" || p.autor === eu || sigo.has(p.autor) || con.has(p.autor))) || meus.has(p.grupo_id);
+        return Promise.all(S.posts.filter((p) => (!antes || p.criado_em < antes) && verPost(p) && (p.autor === eu || !p.oculto) && !silenciei(p.autor) && entra(p))
+          .filter(semSensivelOculto).sort((a, b) => (a.criado_em < b.criado_em ? 1 : -1)).slice(0, 15).map(postDe));
+      }
       if (escopo) {
         const f = await filtroEscopo(escopo);
         return Promise.all(S.posts.filter((p) => !p.grupo_id && !p.lampejo && f(p) && (!antes || p.criado_em < antes) && verPost(p) && (p.autor === eu || !p.oculto) && !silenciei(p.autor)).sort((a, b) => (a.criado_em < b.criado_em ? 1 : -1)).slice(0, 15).map(postDe));
@@ -310,7 +317,7 @@ export function criarApiDemo() {
     async criarPost({ legenda, blob, tipo, grupoId, lampejo = false, duracao = null, extras = [], marcados = [], cidadeId = null, transcricao = null, enquete = null, publico = "todos", sensivel = false, comentariosOff = false }) {
       const opcoes = enquete ? validarEnquete(enquete) : null; if (enquete && !legenda?.trim()) throw new Error("Escreva a pergunta da enquete.");
       if (extras.length > 9) throw new Error("No máximo 10 fotos por post.");
-      const eu = exigir(); if (lampejo && (tipo !== "video" || !blob)) throw new Error("O Lampejo precisa de um vídeo."); if (lampejo && duracao > 61) throw new Error("O Lampejo pode ter até 60 segundos."); naoSuspenso(); if (grupoId && !membroGrupo(grupoId)) throw new Error("Entre no grupo para postar nele.");
+      const eu = exigir(); if (lampejo && (tipo !== "video" || !blob)) throw new Error("O Reel precisa de um vídeo."); if (lampejo && duracao > 61) throw new Error("O Reel pode ter até 60 segundos."); naoSuspenso(); if (grupoId && !membroGrupo(grupoId)) throw new Error("Entre no grupo para postar nele.");
       if (!blob && !legenda?.trim()) throw new Error("Escreva algo ou escolha uma foto, vídeo ou áudio.");
       const midia_path = blob ? await guardar(eu, blob) : null; await espera(200);
       const p = { id: uuid(), autor: eu, grupo_id: grupoId || null, legenda: legenda || "", midia_tipo: blob ? tipo : null, midia_path, lampejo: !!lampejo, duracao: lampejo ? duracao : null, vistas: 0, criado_em: agora(), extras: tipo === "foto" ? await Promise.all(extras.map((b) => guardar(eu, b))) : [], cidade_id: !grupoId && cidadeId ? Number(cidadeId) : null, transcricao: transcricao && blob && (tipo === "audio" || tipo === "video") ? transcricao.slice(0, 5000) : null }; S.posts.push(p);
@@ -394,7 +401,7 @@ export function criarApiDemo() {
     },
     assinarGeral(cb) { const f = () => cb("mudou"); ouvintes.add(f); return () => ouvintes.delete(f); },
 
-    // ---------- Lampejos (vídeos curtos) ----------
+    // ---------- Reels (vídeos curtos) ----------
     async lampejos({ antes = null, autor = null } = {}) {
       const eu = exigir();
       const l = S.posts.filter((p) => p.lampejo && (!antes || p.criado_em < antes) && verPost(p) && !suspenso(p.autor) && (p.autor === eu || !p.oculto) && (!autor || p.autor === autor) && (autor || p.autor === eu || !silenciei(p.autor)))
@@ -470,7 +477,7 @@ export function criarApiDemo() {
       if (c) S.conversa_membros.push({ conversa_id: c.id, usuario_id: u, lida_em: atras(1e5) }); salvar();
     },
 
-    // ---------- Clarões (24 h) ----------
+    // ---------- Momentos (24 h) ----------
     async claroes() {
       const eu = exigir(); const agoraIso = new Date().toISOString(); const por = new Map();
       for (const c of S.claroes.filter((x) => x.expira_em > agoraIso && verClarao(x) && (x.autor === eu || !x.oculto) && (x.autor === eu || !silenciei(x.autor))).sort((a, b) => (a.criado_em > b.criado_em ? 1 : -1))) {
@@ -480,14 +487,14 @@ export function criarApiDemo() {
       return [...por.values()].map((g) => ({ ...g, novos: g.itens.some((i) => !i.visto) })).sort((a, b) => (a.autor.id === eu ? -1 : b.autor.id === eu ? 1 : b.novos - a.novos || (a.itens.at(-1).criado_em < b.itens.at(-1).criado_em ? 1 : -1)));
     },
     async criarClarao({ blob, tipo, legenda = "", musica = null, musicaInicio = null, publico = "todos" }) {
-      const eu = exigir(); naoSuspenso(); if (!blob) throw new Error("Escolha uma foto, vídeo ou áudio para o Clarão.");
+      const eu = exigir(); naoSuspenso(); if (!blob) throw new Error("Escolha uma foto, vídeo ou áudio para o Momento.");
       const midia_path = await guardar(eu, blob); const id = uuid(); const t = agora();
       S.claroes.push({ id, autor: eu, midia_tipo: tipo, midia_path, legenda: (legenda || "").slice(0, 200), musica: musica ? String(musica).trim().slice(0, 60) : null, musica_inicio: musica && musicaInicio != null ? Math.max(0, musicaInicio) : null, criado_em: t, expira_em: new Date(new Date(t).getTime() + 864e5).toISOString(), oculto: false, publico: publico === "melhores" ? "melhores" : "todos" });
       salvar(); return id;
     },
     async verClarao(id) { const eu = exigir(); const c = S.claroes.find((x) => x.id === id); if (!verClarao(c) || c.autor === eu || S.clarao_vistas.some((v) => v.clarao_id === id && v.usuario_id === eu)) return; S.clarao_vistas.push({ clarao_id: id, usuario_id: eu, visto_em: agora() }); salvar(false); },
     async vistasClarao(id) { const eu = exigir(); const c = S.claroes.find((x) => x.id === id); if (!c || c.autor !== eu) return []; return S.clarao_vistas.filter((v) => v.clarao_id === id).sort((a, b) => (a.visto_em < b.visto_em ? 1 : -1)).map((v) => ({ ...perfil(v.usuario_id), visto_em: v.visto_em })); },
-    async apagarClarao(id) { const eu = exigir(); const c = S.claroes.find((x) => x.id === id); if (!c || !(c.autor === eu || ehMod())) throw new Error("Você não pode apagar este Clarão."); S.claroes = S.claroes.filter((x) => x.id !== id); S.clarao_vistas = S.clarao_vistas.filter((v) => v.clarao_id !== id); salvar(); },
+    async apagarClarao(id) { const eu = exigir(); const c = S.claroes.find((x) => x.id === id); if (!c || !(c.autor === eu || ehMod())) throw new Error("Você não pode apagar este Momento."); S.claroes = S.claroes.filter((x) => x.id !== id); S.clarao_vistas = S.clarao_vistas.filter((v) => v.clarao_id !== id); salvar(); },
 
 
     async notificacoes() {
@@ -532,7 +539,7 @@ export function criarApiDemo() {
       return Promise.all(S.destaques.filter((d) => d.autor === autor).map(async (d) => ({ ...d, itens: await Promise.all(S.destaque_itens.filter((i) => i.destaque_id === d.id).map(async (i) => ({ ...i, midia_url: await urlDe(i.midia_path) }))) }))).then((l) => l.filter((d) => d.itens.length));
     },
     async destacarClarao(clarao, destaque = null, titulo = null) {
-      const eu = exigir(); const c = S.claroes.find((x) => x.id === clarao && x.autor === eu); if (!c) throw new Error("Só dá para destacar os seus Clarões.");
+      const eu = exigir(); const c = S.claroes.find((x) => x.id === clarao && x.autor === eu); if (!c) throw new Error("Só dá para destacar os seus Momentos.");
       let d = destaque && S.destaques.find((x) => x.id === destaque && x.autor === eu);
       if (!d) { d = { id: uuid(), autor: eu, titulo: (titulo || "").trim().slice(0, 30) || "Destaques", criado_em: agora() }; S.destaques.push(d); }
       S.destaque_itens.push({ id: uuid(), destaque_id: d.id, autor: eu, midia_tipo: c.midia_tipo, midia_path: c.midia_path, legenda: c.legenda, musica: c.musica || null, musica_inicio: c.musica_inicio ?? null, criado_em: agora() }); salvar(); return d.id;

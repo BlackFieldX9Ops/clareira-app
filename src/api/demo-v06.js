@@ -135,9 +135,9 @@ export function metodosV06Demo(c) {
       salvar();
     },
 
-    // ---------- reações aos Clarões ----------
+    // ---------- reações aos Momentos ----------
     async reagirClarao(id, emoji) {
-      const eu = exigir(); const k = S().claroes.find((x) => x.id === id); if (!verClarao(k) || k.autor === eu) throw new Error("Você não pode reagir a este Clarão.");
+      const eu = exigir(); const k = S().claroes.find((x) => x.id === id); if (!verClarao(k) || k.autor === eu) throw new Error("Você não pode reagir a este Momento.");
       const r = S().clarao_reacoes.find((x) => x.clarao_id === id && x.usuario_id === eu);
       if (r) r.emoji = emoji; else { S().clarao_reacoes.push({ clarao_id: id, usuario_id: eu, emoji, criado_em: agora() }); notificar(k.autor, eu, "reacao_clarao", { clarao_id: id }); }
       salvar();

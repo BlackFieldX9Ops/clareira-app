@@ -1,4 +1,4 @@
-// v0.6 no Supabase: conexões, melhores amigos, conta (senha, termos, exclusão em 30 dias), fixar/editar posts, reações aos Clarões.
+// v0.6 no Supabase: conexões, melhores amigos, conta (senha, termos, exclusão em 30 dias), fixar/editar posts, reações aos Momentos.
 // As regras valem no banco (RLS e funções da migração 8); aqui só chamamos.
 export function metodosV06Supabase({ sb, ok, uid, perfisPorId, pub, subir, api, definirEu, perfisCache }) {
   const par = (id) => `and(de.eq.${uid()},para.eq.${id}),and(de.eq.${id},para.eq.${uid()})`;
@@ -79,7 +79,7 @@ export function metodosV06Supabase({ sb, ok, uid, perfisPorId, pub, subir, api, 
       else ok(await sb.from("comentario_curtidas").delete().eq("comentario_id", id).eq("usuario_id", uid()));
     },
 
-    // ---------- reações aos Clarões (só o dono vê quem reagiu) ----------
+    // ---------- reações aos Momentos (só o dono vê quem reagiu) ----------
     async reagirClarao(id, emoji) {
       const mud = ok(await sb.from("clarao_reacoes").update({ emoji }).eq("clarao_id", id).eq("usuario_id", uid()).select("clarao_id"));
       if (!mud.length) ok(await sb.from("clarao_reacoes").insert({ clarao_id: id, usuario_id: uid(), emoji }));
