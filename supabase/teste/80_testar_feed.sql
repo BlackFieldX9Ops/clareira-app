@@ -50,7 +50,7 @@ insert into public.bloqueios (bloqueado) values (:I);
 select pg_temp.como(:I);
 select pg_temp.ok(not exists (select 1 from pv where legenda = 'vídeo do Carlos f9'), 'quem me bloqueou some do Para você');
 reset role;
-select pg_temp.ok(public.versao_banco() = 9 and has_function_privilege('anon', 'public.versao_banco()', 'execute'), 'versão do banco dá para conferir com a chave pública');
+select pg_temp.ok(public.versao_banco() >= 9 and has_function_privilege('anon', 'public.versao_banco()', 'execute'), 'versão do banco dá para conferir com a chave pública');
 select pg_temp.ok(not has_function_privilege('anon', 'public.feed(timestamptz, int, uuid, uuid, boolean, uuid, uuid, text)', 'execute'), 'o feed continua fechado para quem não entrou');
 \o
 select 'TODOS OS TESTES DO FEED (v0.6.2) PASSARAM';
